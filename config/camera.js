@@ -1,0 +1,28 @@
+// config/camera.js
+// Camera settings (a small extra settings file for cameras).
+
+export const CAMERA = {
+  playerSquad: 'red',          // which Squad you drive for
+  driver: {
+    eyeHeight: 1.6,            // metres, from your plan
+    distanceBehindWall: 0.45,  // my choice for now: how far behind the wall you stand
+    fov: 60,
+    lookAt: [0, 0, 0],         // field centre
+  },
+  field: {                    // high view of the whole field (good for 2 players)
+    position: [0, 3.9, -3.1],
+    fov: 52,
+  },
+  chase: {                    // camera behind your robot (split screen uses one per player)
+    behind: 0.95,              // m behind the robot
+    height: 0.8,               // m above it
+    lookAhead: 0.45,           // m in front of the robot it looks at
+    fov: 62,
+    smoothing: 6,              // how quickly it catches up (bigger = stiffer)
+  },
+  orbit: {
+    position: [0, 4.2, -4.6],
+    target: [0, 0, 0],
+    fov: 50,
+  },
+};
