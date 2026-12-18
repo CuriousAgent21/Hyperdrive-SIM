@@ -1,0 +1,20 @@
+{
+  "name": "hyperdrive-simulator",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "node tests/drive.check.mjs && node tests/arm.check.mjs && node tests/controls.check.mjs && node tests/rings.check.mjs && node tests/rules.check.mjs && node tests/realistic.check.mjs && node tests/bots.check.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "lil-gui": "^0.21.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.4"
+  }
+}
