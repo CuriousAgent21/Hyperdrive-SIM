@@ -33,7 +33,7 @@ const STEPS = [
   { title: 'Challenge: pick up a CORE', challenge: true, text: 'Lower the arm, drive so a CORE ring sits between the open fingers, tap the claw key to close it, then lift the arm. Use {hpCore} to get a fresh CORE if you need one.',
     check: (c) => !!c.robot.claw.held },
   { title: 'Challenge: score a CORE', challenge: true, text: 'Carry it to a pole in your colour, raise the arm to about 45-50 degrees, line the hole up over the pole, open the claw, then back away. It scores when it slides down the pole.',
-    check: (c) => c.match.score[c.robot.squad].coresScored > 0 },
+    check: (c) => c.match.score[c.robot.squad].coresScored > c.base },
 ];
 
 const PLAN = [
@@ -67,10 +67,10 @@ export class Tutorial {
 
   // ----- helpers -----
   // {action} in a step's text turns into that player's key, e.g. {hpCore} -> R (or whatever they set)
-  #words(text, p) { return text.replace(/\{(\w+)\}/g, (_, a) => keyName(this.#code(p, a))); }
+  #words(text, p) { return esc(text).replace(/\{(\w+)\}/g, (_, a) => window.hdPadGlyph?.(a) ?? esc(keyName(this.#code(p, a)))); }
   #code(p, a) { return this.keys[actionFor(p.n, a)]; }
   #enter(p, i) {
-    p.step = i; p.flash = 0;
+    p.step = i; p.flash = 0; p.base = null;
     const s = STEPS[i];
     p.prog = s && s.keys ? s.keys.map(() => ({ t: 0, taps: 0, ok: false })) : [];
     this.#render(p);
@@ -90,7 +90,7 @@ export class Tutorial {
   // ----- events -----
   onAction(action) {
     for (const p of this.ps) {
-      if (p.done) continue;
+      if (p.done || p.demo) continue;           // demo = the golden mentor is showing this step
       const s = STEPS[p.step];
       if (!s || !s.keys) continue;
       s.keys.forEach((k, i) => {
@@ -118,7 +118,7 @@ export class Tutorial {
   // called every frame from main.js
   update(dt) {
     for (const p of this.ps) {
-      if (p.done) continue;
+      if (p.done || p.demo) continue;
       const s = STEPS[p.step];
       if (!s) continue;
       if (s.keys) {
@@ -139,7 +139,8 @@ export class Tutorial {
           if (p.flash > 0.8) this.#next(p);
         }
       } else if (s.check && !p.flash) {
-        if (s.check({ robot: p.robot, match: this.match })) { p.flash = 0.001; this.#render(p); }
+        p.base ??= this.match.score[p.robot.squad].coresScored;   // first frame after the mentor hands back
+        if (s.check({ robot: p.robot, match: this.match, base: p.base })) { p.flash = 0.001; this.#render(p); }
       } else if (p.flash) {
         p.flash += dt;
         if (p.flash > 1.2) this.#next(p);
@@ -175,7 +176,7 @@ export class Tutorial {
     const buttons = s.info
       ? `<button class="btn small primary" data-p="${p.n}" data-act="next">Next</button>`
       : `<button class="btn small" data-p="${p.n}" data-act="skip">Skip step</button>`;
-    p.el.innerHTML = `${head}<div class="ttitle">${esc(s.title)} ${count}</div><div class="ttext">${esc(this.#words(s.text, p))}</div>${body}${ok}`
+    p.el.innerHTML = `${head}<div class="ttitle">${esc(s.title)} ${count}</div><div class="ttext">${this.#words(s.text, p)}</div>${body}${ok}`
       + `<div class="tbtns">${buttons}<button class="btn small" data-p="${p.n}" data-act="skipall">Skip tutorial</button></div>`;
   }
 
