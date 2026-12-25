@@ -21,6 +21,9 @@ import { startTuner } from './ui/tuner.js';
 import { Tutorial } from './ui/tutorial.js';
 import { TouchControls, wantsTouch } from './ui/touch.js';
 import { startOffline } from './ui/offline.js';
+import { DEVICES } from '../config/device.js';
+import { EASY } from '../config/easy.js';
+import { Assist } from './game/assist.js';
 
 const PRESS_ACTIONS = ['clawToggle', 'starburst', 'speedDown', 'speedUp', 'cargo', 'hpCore', 'hpPayload'];
 
@@ -99,7 +102,9 @@ async function main() {
 
   loader.step('Pairing ESP Wi-Fi...', 0.1);
   setBotLevel(options.difficulty);
-  applySavedSettings();      // sliders from the Settings panel, saved last time
+  const easy = options.easy === 'on' && !tut;
+  if (easy) for (const [path, v] of Object.entries(EASY.physics)) { const [g, k] = path.split('.'); PHYSICS[g][k] = v; }   // Easy mode numbers (config/easy.js)
+  applySavedSettings();      // sliders from the Settings panel, saved last time (they win over Easy mode)
   // Two key sets: 1 player (the usual keys) and 2 players (Player 1 left half, Player 2 right half). The match uses the one that fits.
   const keysets = { one: loadKeys(undefined, 'one'), two: loadKeys(undefined, 'two') };
   const input = new Input(keysets.one);   // switched to the right set just below, once we know how many people play
@@ -120,7 +125,8 @@ async function main() {
   }
   input.whenPressed('switchCamera', () => cameras.toggle());
 
-  const hud = new Hud({ robot: robotModel.status, arena: arenaModel.status, keysets, players: Object.keys(match.players).map(Number) });
+  const hud = new Hud({ robot: robotModel.status, arena: arenaModel.status, keysets, players: Object.keys(match.players).map(Number), easy });
+  const assist = easy ? new Assist({ robots: Object.values(match.players), elements: match.elements }) : null;   // green pole glow
   const testMode = options.testMode === 'on' && !tut;
   document.getElementById('testbadge').hidden = !testMode;
   const restart = (opts) => { location.hash = '#play'; location.reload(); void opts; };
@@ -128,7 +134,7 @@ async function main() {
   const menus = new Menus({
     keysets, activeSet, input,
     onPlay: (opts) => {
-      if (tut || opts.setup !== options.setup || opts.mode !== options.mode || opts.difficulty !== options.difficulty || opts.testMode !== options.testMode || match.ended) return restart(opts);
+      if (tut || opts.setup !== options.setup || opts.mode !== options.mode || opts.easy !== options.easy || opts.device !== options.device || opts.difficulty !== options.difficulty || opts.testMode !== options.testMode || match.ended) return restart(opts);
       if (!match.started) match.start();
       paused = false;
       menus.showPlaying();
@@ -163,7 +169,7 @@ async function main() {
   startSettings();
   startOffline();      // the Home screen's "Save for offline" button (nothing is saved unless it is pressed)
   if (location.search.includes('tune')) startTuner();
-  if (location.search.includes('debug')) window.__hd = { match, cameras, input, keys, world, RAPIER }; // for testing only
+  if (location.search.includes('debug')) window.__hd = { match, cameras, input, keys, world, RAPIER, get assist() { return assist; } }; // for testing only
 
   const clock = new FixedClock((dt) => match.step(dt), hz);
   loader.hide();
@@ -187,13 +193,16 @@ async function main() {
 
   let last = performance.now();
   let overShown = false;
+  const minFrameMs = (1000 / (DEVICES[options.device] ?? DEVICES.laptop).fps) * 0.9;   // Laptop 60 fps, Mobile 30 fps
   function frame(now) {
+    if (now - last < minFrameMs) { requestAnimationFrame(frame); return; }
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     if (!paused || !match.started) clock.advance(dt);
     match.frame(paused && match.started ? 0 : dt);
     menus.updateBar(match);
     if (tutorial) tutorial.update(dt);
+    if (assist) assist.update();
     if (touch) touch.show(input.enabled && !match.ended);
     menus.updateFeed(match);
     hud.update({ cameraMode: cameras.mode, match });

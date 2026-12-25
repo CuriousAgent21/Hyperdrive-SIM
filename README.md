@@ -160,3 +160,9 @@ Each foul gives points to the other Squad: Minor 3, Major 15. The exact rule the
 
 ## Offline (no internet)
 `npm run build` also writes `dist/precache.json`, and `public/sw.js` (a service worker) saves all game files in the browser **only when the person presses the Home screen's "Save for offline" button** (it can be pressed again to remove the copy). After that it runs with no internet. Works on the Netlify link or any https/localhost address of the built game (not `npm run dev`). Each new build downloads a fresh copy on the next online visit.
+
+## Home screen, Laptop / Mobile and Easy mode
+- Home: **Play**, who plays (1 player / 2 players / Watch bots), **Laptop / Mobile**, **Easy mode**, **How to play**, and **More** (other game types, bot difficulty, physics override, Test mode, Button Mapping, 2-player tutorial, Save for offline).
+- `config/device.js`: Laptop = Realistic physics, up to 60 fps. Mobile = Arcade physics, up to 30 fps. The device is picked automatically (touch screen = Mobile).
+- Defaults: 1 player + a bot vs 2 bots, medium bots, Realistic on a laptop. **Easy mode is on the first time** a person plays.
+- `config/easy.js` (all PLACEHOLDER): slower top speed, bigger claw grab reach, bigger "snap onto pole" help. In Easy mode the pole glows green (with an outline) when the ring in your claw is lined up (`src/game/assist.js`), and the Keys panel shows only the main keys until "Show all keys". Settings sliders override Easy values.

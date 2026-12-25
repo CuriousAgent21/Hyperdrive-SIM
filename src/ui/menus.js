@@ -6,6 +6,8 @@ import { PHYSICS } from '../../config/physics.js';
 import { STARBURST } from '../../config/rules.js';
 import { rebind, keyName, saveKeys, p1Only } from '../game/keymap.js';
 import { starburstThreshold } from '../game/scoring.js';
+import { DEVICES } from '../../config/device.js';
+import { wantsTouch } from './touch.js';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'hyperdrive.options.v1';
@@ -16,6 +18,10 @@ const HINTS = {
   coop: 'Player 1 and Player 2 both drive Red robots against two Blue bots.',
   solo: 'Just you on the field, no other robots: good for practising.',
   bots: 'Four bots play a full match while you watch (use the camera key to change view).',
+  'device:laptop': 'Laptop: Realistic physics and up to 60 frames per second.',
+  'device:mobile': 'Mobile: lighter Arcade physics and fewer frames per second, so a phone stays smooth.',
+  'easy:on': 'Easy mode: slower robot, a bigger grab reach, the ring snaps onto a pole when you let go close to it, and the pole glows green when you are lined up.',
+  'easy:off': 'Easy mode off: the full real-robot challenge.',
   arcade: 'Arcade: the robot never slips or tips, it goes exactly where the wheels say.',
   realistic: 'Realistic: four wheels with grip and motor force. Robots can push each other, slide and tip on the Space Station.',
   on: 'Test mode: the Settings panel stays open DURING the match so you can try values live. Normal matches only show Settings before and after.',
@@ -25,14 +31,23 @@ const HINTS = {
   hard: 'Bots play the real-match plan: one on Payload, one on CORE, early STARBURST, Star Poles, double Balance at the end.',
 };
 
+// Defaults: 1 player + a bot vs 2 bots, medium bots, Realistic physics on a laptop (Arcade on a phone), Easy mode on.
+// Easy mode is switched on by itself the first time a person plays (no saved choice for it yet).
 export function loadOptions() {
-  const o = { setup: 'onePlayer', mode: 'arcade', difficulty: 'medium', testMode: 'off' };
-  try { Object.assign(o, JSON.parse(localStorage.getItem(STORE) || '{}')); } catch { /* defaults */ }
+  const device = wantsTouch() ? 'mobile' : 'laptop';
+  const o = { setup: 'onePlayer', device, mode: DEVICES[device].mode, difficulty: 'medium', testMode: 'off', easy: 'on' };
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE) || '{}');
+    Object.assign(o, saved);
+    // A save from before the Laptop / Mobile choice existed: the physics follows the device now (Realistic on a laptop).
+    if (!saved.device) o.mode = DEVICES[o.device].mode;
+  } catch { /* defaults */ }
   return o;
 }
 function saveOptions(o) { try { localStorage.setItem(STORE, JSON.stringify(o)); } catch { /* ignore */ } }
 
-const OPT_GROUPS = [['opt-setup', 'setup'], ['opt-mode', 'mode'], ['opt-difficulty', 'difficulty'], ['opt-test', 'testMode']];
+const OPT_GROUPS = [['opt-setup', 'setup'], ['opt-setup2', 'setup'], ['opt-device', 'device'], ['opt-easy', 'easy'], ['opt-mode', 'mode'], ['opt-difficulty', 'difficulty'], ['opt-test', 'testMode']];
+const hintFor = (key, v) => HINTS[key === 'device' || key === 'easy' ? `${key}:${v}` : v];
 
 export class Menus {
   constructor({ keysets, activeSet, input, onPlay, onAgain, onKeysChanged, onHome, onScreen }) {
@@ -42,10 +57,15 @@ export class Menus {
     this.options = loadOptions();
     for (const [group, key] of OPT_GROUPS) {
       for (const b of $(group).querySelectorAll('button')) {
-        b.onclick = () => { this.options[key] = b.dataset.v; saveOptions(this.options); this.#showOptions(b.dataset.v); };
+        b.onclick = () => {
+          this.options[key] = b.dataset.v;
+          if (key === 'device') this.options.mode = DEVICES[b.dataset.v].mode;   // Laptop / Mobile also picks the physics
+          saveOptions(this.options); this.#showOptions(hintFor(key, b.dataset.v), true);
+        };
       }
     }
     this.#showOptions();
+    $('more-btn').onclick = () => { $('more-menu').hidden = !$('more-menu').hidden; };
     $('play').onclick = () => onPlay(this.options);
     $('again').onclick = onAgain;
     $('tomenu').onclick = () => { this.showHome(); onHome?.(); };
@@ -58,11 +78,11 @@ export class Menus {
     for (const b of $('map-mode').querySelectorAll('button')) b.onclick = () => { this.stopCapture(); this.mapSet = b.dataset.v; $('map-msg').textContent = ''; this.renderMapping(); };
   }
 
-  #showOptions(last) {
+  #showOptions(hint, isText) {
     for (const [group, key] of OPT_GROUPS) {
       for (const b of $(group).querySelectorAll('button')) b.classList.toggle('sel', b.dataset.v === this.options[key]);
     }
-    $('opt-hint').textContent = HINTS[last ?? this.options.setup] || '';
+    $('opt-hint').textContent = (isText ? hint : HINTS[this.options.setup]) || '';
   }
 
   show(which) {

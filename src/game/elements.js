@@ -133,7 +133,7 @@ export class Elements {
     // The rounded cap is only a picture: in real life it guides the ring onto the shaft, so the collision shape is just the shaft.
     world.createCollider(RAPIER.ColliderDesc.cylinder(p.height / 2, p.shaftDiameter / 2).setTranslation(x, p.height / 2, z)
       .setFriction(PHYSICS.core.poleFriction).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min));
-    this.poles.push({ x, z, kind, squad, capacity: CAPACITY[kind], baseY: p.baseHeight, topY: p.height });
+    this.poles.push({ x, z, kind, squad, capacity: CAPACITY[kind], baseY: p.baseHeight, topY: p.height, mat, radius: p.shaftDiameter / 2 });
   }
 
   #addApexPole([x, z], color, squad) {
@@ -153,7 +153,7 @@ export class Elements {
     world.createCollider(RAPIER.ColliderDesc.cylinder(p.height / 2, p.shaftDiameter / 2).setTranslation(x, (top + bottom) / 2, z)
       .setFriction(PHYSICS.core.poleFriction).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min));
     world.createCollider(RAPIER.ColliderDesc.cylinder(0.003, 0.035).setTranslation(x, bottom - 0.003, z));
-    this.poles.push({ x, z, kind: 'apexPole', squad, capacity: CAPACITY.apexPole, baseY: bottom, topY: top });
+    this.poles.push({ x, z, kind: 'apexPole', squad, capacity: CAPACITY.apexPole, baseY: bottom, topY: top, mat, radius: p.shaftDiameter / 2 });
   }
 
   // ---------- Vaults ----------

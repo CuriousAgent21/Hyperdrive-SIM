@@ -27,6 +27,7 @@ export const SETTINGS = [
     ['PHYSICS.claw.speedDegPerSec', 'Claw speed (deg/s)', 60, 600, 10],
     ['PHYSICS.cargo.speedDegPerSec', 'Cargo tray speed (deg/s)', 40, 400, 5],
     ['PHYSICS.claw.grabRadius', 'Claw grab reach (m)', 0.02, 0.1, 0.005],
+    ['PHYSICS.core.placeAssist', 'Snap onto pole when released (m)', 0, 0.08, 0.005],
   ]],
   ['Robot and rings', [
     ['PHYSICS.robot.mass', 'Robot mass (kg)', 2, 8, 0.1, 'new'],
