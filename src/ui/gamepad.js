@@ -1,0 +1,155 @@
+// src/ui/gamepad.js
+// Controller support through the browser's standard Gamepad API. A controller does what the keys do:
+// it calls input.press(action) / input.release(action), so the game itself does not change.
+// Controller 1 drives Player 1, controller 2 drives Player 2.
+import './gamepad.css';
+import { KEY_LABELS, actionFor } from '../../config/controls.js';
+
+const STORE = 'hyperdrive.pad.v1';
+// Button numbers of the "standard" layout: 0 bottom face, 1 right face, 2 left face, 3 top face, 4/5 bumpers, 6/7 triggers,
+// 8 select, 9 start, 10/11 stick clicks, 12-15 d-pad. The left stick always drives.
+const DEFAULTS = { armUp: 7, armDown: 6, clawToggle: 0, cargo: 1, hpCore: 2, hpPayload: 3, speedDown: 4, speedUp: 5, starburst: 12, switchCamera: 8 };
+let map = { ...DEFAULTS };
+try { Object.assign(map, JSON.parse(localStorage.getItem(STORE) || '{}')); } catch { /* defaults */ }
+
+const pads = () => Array.from(navigator.getGamepads ? navigator.getGamepads() : []).filter(Boolean);
+
+export function padBrand(id = '') {
+  if (/054c|dualsense|dualshock|playstation|wireless controller/i.test(id)) return 'ps';
+  if (/057e|nintendo|switch|joy-?con|pro controller/i.test(id)) return 'switch';
+  return 'xbox';
+}
+const FACE = { xbox: ['A', 'B', 'X', 'Y'], ps: ['\u2715', '\u25CB', '\u25A1', '\u25B3'], switch: ['B', 'A', 'Y', 'X'] };
+const OTHER = {
+  xbox: { 4: 'LB', 5: 'RB', 6: 'LT', 7: 'RT', 8: 'View', 9: 'Menu' },
+  ps: { 4: 'L1', 5: 'R1', 6: 'L2', 7: 'R2', 8: 'Create', 9: 'Options' },
+  switch: { 4: 'L', 5: 'R', 6: 'ZL', 7: 'ZR', 8: '\u2212', 9: '+' },
+};
+const COMMON = { 10: 'L3', 11: 'R3', 12: 'D\u25B2', 13: 'D\u25BC', 14: 'D\u25C0', 15: 'D\u25B6' };
+
+export function buttonPicture(i, brand) {
+  if (i < 4) return `<i class="pad ${brand}-${i}">${FACE[brand][i]}</i>`;
+  return `<i class="pad sq">${OTHER[brand][i] ?? COMMON[i] ?? i}</i>`;
+}
+const STICK = { forward: '\u2191', back: '\u2193', turnLeft: '\u2190', turnRight: '\u2192' };
+
+let brand = 'xbox', usingPad = false;
+export function glyphFor(action) {
+  if (STICK[action]) return `<i class="pad stick">L</i>${STICK[action]}`;
+  return map[action] == null ? null : buttonPicture(map[action], brand);
+}
+
+export function startGamepad({ input, match }) {
+  window.hdPadGlyph = (action) => (usingPad ? glyphFor(action) : null);   // used by the key display and the tutorial
+  const toast = Object.assign(document.createElement('div'), { id: 'pad-toast', hidden: true });
+  document.body.appendChild(toast);
+  const say = (t) => { toast.textContent = t; toast.hidden = false; clearTimeout(say.t); say.t = setTimeout(() => { toast.hidden = true; }, 3000); };
+  window.addEventListener('gamepadconnected', (e) => { brand = padBrand(e.gamepad.id); usingPad = true; say('Controller connected'); draw(); });
+  window.addEventListener('gamepaddisconnected', () => { usingPad = pads().length > 0; say('Controller disconnected'); });
+  window.addEventListener('keydown', () => { usingPad = false; });
+
+  // ---------- settings: see and change the controller buttons ----------
+  const box = Object.assign(document.createElement('div'), { id: 'pad-box' });
+  let waiting = null;
+  function draw() {
+    box.innerHTML = '<div class="optlabel">Controller buttons</div><div class="prow"><span>Drive and turn</span><i class="pad stick">L</i></div>'
+      + Object.keys(DEFAULTS).map((a) => `<div class="prow"><span>${KEY_LABELS[a]}</span><button class="btn small" data-a="${a}">${waiting === a ? 'press a button...' : buttonPicture(map[a], brand)}</button></div>`).join('')
+      + '<button class="btn small" data-a="reset">Reset controller buttons</button>';
+    box.querySelectorAll('button').forEach((b) => {
+      b.onclick = () => {
+        if (b.dataset.a === 'reset') { map = { ...DEFAULTS }; try { localStorage.removeItem(STORE); } catch { /* ignore */ } waiting = null; }
+        else { waiting = b.dataset.a; if (!pads().length) { say('Connect a controller and press any button on it first'); waiting = null; } }
+        draw();
+      };
+    });
+  }
+  draw();
+  setTimeout(() => {                               // into the More sidebar if it exists, else at the end of the More menu
+    const side = document.getElementById('sidebar-body');
+    if (side) { box.className = 'side-section'; side.appendChild(box); } else document.getElementById('more-menu').appendChild(box);
+  }, 0);
+
+  // ---------- reading the controller every frame ----------
+  const held = new Set();                          // actions the CONTROLLER is holding (so it never releases your keyboard keys)
+  const prev = [];                                 // last button states per pad
+  const set = (action, on) => {
+    if (on && !held.has(action)) { if (!input.enabled) return; held.add(action); input.press(action); }
+    else if (!on && held.has(action)) { held.delete(action); input.release(action); }
+  };
+
+  // In the menus: d-pad or stick moves a highlight over the visible buttons, the bottom button presses it.
+  let focus = null, navWait = 0;
+  const visibleButtons = () => {
+    const side = document.body.classList.contains('side-open') ? document.getElementById('sidebar') : null;
+    const scope = document.getElementById('tapstart') || side || document.querySelector('.screen:not([hidden])') || document.getElementById('tutorial');
+    if (!scope) return [];
+    if (scope.id === 'tapstart') return [scope];
+    const extra = !side && scope.id === 'home' ? [document.getElementById('more-btn')] : [];
+    return [...new Set([...scope.querySelectorAll("button"), ...extra])].filter((b) => b && !b.disabled && b.getClientRects().length && !b.closest('[hidden]'));
+  };
+  const highlight = (b) => { focus?.classList.remove('pad-focus'); focus = b; if (b) { b.classList.add('pad-focus'); b.scrollIntoView({ block: 'nearest' }); } };
+
+  let last = performance.now();
+  function tick(now) {
+    const dt = (now - last) / 1000; last = now; navWait -= dt;
+    const list = pads();
+    list.slice(0, 2).forEach((g, k) => {
+      const b = g.buttons.map((x) => x.pressed || x.value > 0.4);
+      const was = prev[k] || [];
+      const edge = (i) => b[i] && !was[i];
+      const ax = g.axes[0] || 0, ay = g.axes[1] || 0;
+      if (b.some(Boolean) || Math.hypot(ax, ay) > 0.5) { usingPad = true; const br = padBrand(g.id); if (br !== brand) { brand = br; draw(); } }
+      prev[k] = b;
+
+      if (waiting) {
+        const i = b.findIndex((v, idx) => v && !was[idx] && idx !== 9);
+        if (i >= 0) {
+          const other = Object.keys(map).find((a) => a !== waiting && map[a] === i);
+          if (other) map[other] = map[waiting];            // two actions swap, like the keyboard page
+          map[waiting] = i; waiting = null;
+          try { localStorage.setItem(STORE, JSON.stringify(map)); } catch { /* not saved */ }
+          draw();
+        }
+        return;
+      }
+      const n = k + 1;
+      const playing = input.enabled && !match.ended && match.players[n];
+      if (playing) {
+        highlight(null);
+        set(actionFor(n, 'forward'), ay < -0.35); set(actionFor(n, 'back'), ay > 0.35);
+        set(actionFor(n, 'turnLeft'), ax < -0.35); set(actionFor(n, 'turnRight'), ax > 0.35);
+        for (const [a, i] of Object.entries(map)) {
+          if (a === 'switchCamera') { if (k === 0) set(a, !!b[i]); }
+          else set(actionFor(n, a), !!b[i]);
+        }
+        if (edge(9)) document.getElementById('menu-btn')?.click();
+        if (document.getElementById('tutorial').hidden === false && edge(13)) document.querySelector(`#tutorial button[data-p="${n}"]`)?.click();   // d-pad down = Skip / Next
+      } else if (k === 0) {
+        for (const a of [...held]) set(a, false);
+        const items = visibleButtons();
+        const dir = (b[13] || b[15] || ay > 0.5 || ax > 0.5) ? 1 : (b[12] || b[14] || ay < -0.5 || ax < -0.5) ? -1 : 0;
+        if (dir && navWait <= 0 && items.length) {
+          const at = items.indexOf(focus);
+          highlight(items[at < 0 ? 0 : (at + dir + items.length) % items.length]);
+          navWait = 0.22;
+        }
+        if (!dir) navWait = 0;
+        if (edge(0)) { const t = focus && items.includes(focus) ? focus : items[0]; highlight(t); t?.click(); }
+        if (edge(1)) document.getElementById('side-close')?.click();
+      }
+    });
+    // Tutorial cards and the Keys list show controller pictures while you are using a controller
+    if (usingPad) paintLabels();
+    requestAnimationFrame(tick);
+  }
+  const actionOf = Object.fromEntries(Object.entries(KEY_LABELS).map(([a, l]) => [l, a]));
+  function paintLabels() {
+    for (const row of document.querySelectorAll('.tkey, .key-row')) {
+      const k = row.querySelector('kbd'), s = row.querySelector('span');
+      const a = s && actionOf[(s.firstChild?.textContent || '').trim()];
+      const html = a && glyphFor(a);
+      if (k && html && k.dataset.pad !== html) { k.dataset.pad = html; k.innerHTML = html; }
+    }
+  }
+  requestAnimationFrame(tick);
+}

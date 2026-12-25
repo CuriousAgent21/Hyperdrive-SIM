@@ -1,0 +1,15 @@
+/* Controller button pictures, drawn in code */
+.pad { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 5px; margin: 0 2px; border-radius: 11px;
+  font-weight: 900; font-size: 12px; line-height: 1; color: #fff; background: #1b1f27; border: 2px solid #cfd6e4; vertical-align: middle; }
+.pad.sq { border-radius: 6px; }
+.pad.stick { box-shadow: inset 0 0 0 3px #1b1f27, inset 0 0 0 5px #cfd6e4; }
+.pad.xbox-0 { color: #6fdc6f; border-color: #6fdc6f; } .pad.xbox-1 { color: #ff6b61; border-color: #ff6b61; }
+.pad.xbox-2 { color: #69a7ff; border-color: #69a7ff; } .pad.xbox-3 { color: #ffd24d; border-color: #ffd24d; }
+.pad.ps-0 { color: #8fb6ff; } .pad.ps-1 { color: #ff7b72; } .pad.ps-2 { color: #f39ad6; } .pad.ps-3 { color: #63e0c0; }
+#pad-toast { position: fixed; left: 50%; bottom: 60px; transform: translateX(-50%); z-index: 50; padding: 8px 16px; border-radius: 999px; background: #060b08;
+  border: 1px solid var(--accent); font-size: 13px; }
+#pad-toast[hidden] { display: none; }
+#pad-box { text-align: center; }
+#pad-box .prow { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; margin: 4px 0; text-align: left; }
+.pad-focus { outline: 3px solid var(--accent) !important; outline-offset: 2px; }
+#pad-box .prow .btn { margin: 0; width: 100px; flex: none; padding: 5px; }
