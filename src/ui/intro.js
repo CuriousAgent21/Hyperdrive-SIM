@@ -84,7 +84,7 @@ export function playIntro() {
       const w = (7 + 8 * (g.d + 1) / 2) * Math.min(1, Math.min(W, H) / 600 + 0.4);
       const col = g.s === 0 ? RED : BLUE;
       ctx.globalAlpha = alpha * (0.55 + 0.45 * (g.d + 1) / 2);
-      ctx.shadowColor = col; ctx.shadowBlur = 22;
+      ctx.shadowColor = col; ctx.shadowBlur = 8;
       ctx.strokeStyle = col; ctx.lineWidth = w;
       ctx.beginPath(); ctx.moveTo(g.a[0], g.a[1]); ctx.lineTo(g.b[0], g.b[1]); ctx.stroke();
     }
