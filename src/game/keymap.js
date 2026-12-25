@@ -16,15 +16,20 @@ export function loadKeys(storage = globalThis.localStorage, set = 'one') {
     for (const action of Object.keys(KEYS)) if (typeof saved[action] === 'string') keys[action] = saved[action];
   } catch { /* storage blocked or empty: use the defaults */ }
   // A saved file could contain the same key twice. Fall back to the defaults if so.
-  return new Set(Object.values(keys)).size === Object.keys(keys).length ? keys : { ...KEYS };
+  // 1-player set: only Player 1's keys count (the Player 2 keys are not used there, so they may repeat a Player 1 key).
+  const used = Object.values(set === 'one' ? p1Only(keys) : keys);
+  return new Set(used).size === used.length ? keys : { ...KEYS };
 }
 
 export function saveKeys(keys, storage = globalThis.localStorage, set = 'one') {
   try { storage.setItem(STORES[set], JSON.stringify(keys)); } catch { /* ignore */ }
 }
 
+// What the Input listens to for a set: the 1-player set has no Player 2, so its hidden p2_ keys are left out.
+export const listenKeys = (keys, set) => (set === 'one' ? p1Only(keys) : keys);
+
 // A 1-player match only uses Player 1's keys (the hidden Player 2 keys must not steal a key from Player 1).
-export const p1Only = (keys) => Object.fromEntries(Object.entries(keys).filter(([a]) => !a.startsWith('p2_')));
+export function p1Only(keys) { return Object.fromEntries(Object.entries(keys).filter(([a]) => !a.startsWith('p2_'))); }
 
 // Returns a new map plus the action that got swapped (or null).
 export function rebind(keys, action, code) {

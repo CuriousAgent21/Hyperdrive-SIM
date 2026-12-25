@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { PHYSICS } from '../config/physics.js';
 import { KEYSETS, actionFor } from '../config/controls.js';
-import { loadKeys } from './game/keymap.js';
+import { loadKeys, listenKeys } from './game/keymap.js';
 import { applySavedSettings, startSettings, settingsAccess } from './ui/settings.js';
 import { createWorld, FixedClock } from './game/world.js';
 import { buildField } from './game/fieldBuild.js';
@@ -108,7 +108,7 @@ async function main() {
   const p1 = match.players[1];
   const activeSet = Object.keys(match.players).length > 1 ? 'two' : 'one';
   const keys = keysets[activeSet];
-  input.setKeymap(keys);
+  input.setKeymap(listenKeys(keys, activeSet));
   const humans = [match.players[1], match.players[2]].filter(Boolean);
   if (tut) match.tutorial = true;
   const cameras = new Cameras(renderer, humans, p1 ? p1.squad : 'red', tut ? CAMERA.tutorial : CAMERA.chase);
@@ -136,7 +136,7 @@ async function main() {
     onAgain: () => restart(options),
     onHome: () => { paused = true; },
     onScreen: (playing) => settingsAccess(playing, testMode),
-    onKeysChanged: (set) => { if (set === activeSet) input.setKeymap(keysets[set]); hud.showKeys(); },
+    onKeysChanged: (set) => { if (set === activeSet) input.setKeymap(listenKeys(keysets[set], set)); hud.showKeys(); },
   });
   // End game: the button, or Cmd/Ctrl + Delete (Backspace). It asks first, so a stray key press cannot end a match.
   // While the question is open the match is paused; pressing the shortcut again counts as "yes", Escape as "no".

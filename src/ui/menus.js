@@ -15,7 +15,7 @@ const HINTS = {
   versus: 'Player 1 drives Red, Player 2 drives Blue (2-player keys: Player 1 on the left half of the keyboard, Player 2 on the right half; see the Keys button). Each has a bot teammate.',
   coop: 'Player 1 and Player 2 both drive Red robots against two Blue bots.',
   solo: 'Just you on the field, no other robots: good for practising.',
-  bots: 'Four bots play a full match while you watch (press C to change camera).',
+  bots: 'Four bots play a full match while you watch (use the camera key to change view).',
   arcade: 'Arcade: the robot never slips or tips, it goes exactly where the wheels say.',
   realistic: 'Realistic: four wheels with grip and motor force. Robots can push each other, slide and tip on the Space Station.',
   on: 'Test mode: the Settings panel stays open DURING the match so you can try values live. Normal matches only show Settings before and after.',

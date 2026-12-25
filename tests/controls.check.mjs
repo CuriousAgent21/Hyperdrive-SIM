@@ -5,6 +5,7 @@ import { createWorld } from '../src/game/world.js';
 import { buildField } from '../src/game/fieldBuild.js';
 import { Robot } from '../src/game/robot.js';
 import { KEYS, KEYS_2P, KEYSETS } from '../config/controls.js';
+import { listenKeys } from '../src/game/keymap.js';
 import { PHYSICS } from '../config/physics.js';
 import { MATCH } from '../config/rules.js';
 import { loadKeys, saveKeys, rebind, keyName } from '../src/game/keymap.js';
@@ -42,6 +43,15 @@ check('2-player save: a duplicate falls back to the 2-player defaults', k2.forwa
 check('a 2-player save does not touch the 1-player keys', loadKeys(mem2, 'one').armUp === 'ArrowUp');
 saveKeys(rebind(KEYS_2P, 'forward', 'KeyB').keys, mem2, 'two');
 check('2-player rebind saves and loads', loadKeys(mem2, 'two').forward === 'KeyB' && loadKeys(mem2, 'one').forward === 'KeyW');
+
+// 1-player set: giving Player 1 a key that is a default Player 2 key (here I) must work and survive a reload
+const memI = { d: {}, getItem(k) { return this.d[k] ?? null; }, setItem(k, v) { this.d[k] = v; } };
+saveKeys(rebind({ ...KEYS }, 'forward', 'KeyI').keys, memI, 'one');   // forward = I, and the hidden p2_forward is I too
+const kI = loadKeys(memI, 'one');
+check('1-player: forward = I survives a reload (hidden Player 2 key does not clash)', kI.forward === 'KeyI');
+const listen = listenKeys(kI, 'one');
+check('1-player: the game listens only to Player 1 keys', !Object.keys(listen).some((a) => a.startsWith('p2_')) && listen.forward === 'KeyI');
+check('2-player: the game listens to both players', Object.keys(listenKeys(KEYS_2P, 'two')).length === Object.keys(KEYS_2P).length);
 
 // Rebinding
 const r1 = rebind(KEYS, 'forward', 'KeyT');
