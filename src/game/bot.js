@@ -12,7 +12,7 @@ import { FIELD } from '../../config/field.js';
 import { MATCH } from '../../config/rules.js';
 import { BOT } from '../../config/bots.js';
 import { poleOfRing } from './scoring.js';
-import { INNER, inSourceZone, inDropZone, stationCentre, circleInside } from './geometry.js';
+import { INNER, inSourceZone, inDropZone, stationCentre, stationRects, circleInside } from './geometry.js';
 
 const DEG = Math.PI / 180;
 const L = Math.hypot(PHYSICS.arm.linkEndUp, PHYSICS.arm.linkEndForward);
@@ -59,15 +59,35 @@ export class Bot {
     if (avoid) {
       // push away from other robots and poles that are not the target
       let ax = 0, az = 0;
+      const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
       for (const r of this.match.robots) {
         if (r === this.robot) continue;
         const q = r.body.translation(); const ox = p.x - q.x, oz = p.z - q.z; const d = Math.hypot(ox, oz);
-        if (d < 0.75 && d > 1e-3) { const w = (0.75 - d) / 0.75; ax += (ox / d) * w * 1.6; az += (oz / d) * w * 1.6; }
+        // a robot a PERSON drives gets more room and a firmer push (people can't be expected to dodge a bot)
+        const person = !r.bot, range = person ? BOT.humanSpace : 0.75, gain = person ? 2.0 : 1.6;
+        if (d < range && d > 1e-3) { const w = (range - d) / range; ax += (ox / d) * w * gain; az += (oz / d) * w * gain; }
+        // slow down when another robot is right ahead, so a bot never rams (and never shoves a person's robot)
+        const along = -(ox * fx + oz * fz), side = Math.abs(ox * fz - oz * fx);
+        if (BOT.slowNearRobots && (person || r.squad !== this.robot.squad) && along > 0 && along < 1.0 && side < 0.35) speed = Math.min(speed, 0.5);
       }
       for (const pole of this.match.elements.poles) {
         if (pole === ignore || polesOff) continue;
         const ox = p.x - pole.x, oz = p.z - pole.z; const d = Math.hypot(ox, oz);
         if (d < 0.32 && d > 1e-3 && dist > 0.25) { const w = (0.32 - d) / 0.32; ax += (ox / d) * w; az += (oz / d) * w; }
+      }
+      if (this.keepingAway()) {               // gently push away from both Space Stations until LEVEL UP
+        for (const sq of ['red', 'blue']) {
+          const rc = stationRects(sq).whole, m = 0.235 + BOT.stationKeepOut;   // robot half-width + extra gap
+          const ox = Math.max(rc.x0 - p.x, 0, p.x - rc.x1), oz = Math.max(rc.z0 - p.z, 0, p.z - rc.z1);
+          const d = Math.hypot(ox, oz);
+          if (d < m) {
+            // direction from the station's nearest point to the robot (straight out of it if the robot is inside)
+            const nx = Math.min(Math.max(p.x, rc.x0), rc.x1), nz = Math.min(Math.max(p.z, rc.z0), rc.z1);
+            const vx = p.x - nx, vz = p.z - nz, vd = Math.hypot(vx, vz) || 1;
+            const w = (m - d) / m;
+            ax += (vx / vd) * w * 1.6; az += (vz / vd) * w * 1.6;
+          }
+        }
       }
       const n = dist || 1;
       dx = dx / n + ax; dz = dz / n + az;
@@ -80,17 +100,35 @@ export class Bot {
     return { err, dist };
   }
 
+  // True until the bots are told to go to their Space Station (LEVEL UP). Before that they keep away from it.
+  keepingAway() { return this.match.timer.remaining > MATCH.levelUpSeconds - BOT.dockStartsAfterLevelUp; }
+
+  // Is (x, z) within `gap` metres of either Space Station (ramps included)?
+  nearStation(x, z, gap) {
+    return ['red', 'blue'].some((sq) => {
+      const r = stationRects(sq).whole;
+      return x > r.x0 - gap && x < r.x1 + gap && z > r.z0 - gap && z < r.z1 + gap;
+    });
+  }
+
   // Follow a planned route to (tx, tz) around poles, Vaults and Space Stations. Returns the straight-line distance.
   navigate(tx, tz, speed = 1, { ignorePole = null } = {}) {
     const p = this.pose();
     const d = Math.hypot(tx - p.x, tz - p.z);
+    const stationKeepOut = this.keepingAway() ? BOT.stationKeepOut : 0;
     const goalMoved = !this.goal || Math.hypot(this.goal.x - tx, this.goal.z - tz) > 0.05;
     this.replan = (this.replan || 0) - 1 / 60;
     if (goalMoved || this.replan <= 0 || !this.path) {
       const robots = this.match.robots.filter((r) => r !== this.robot).map((r) => r.body.translation());
       const avoidRings = this.match.elements.rings.filter((g) => g.squad !== this.robot.squad && g.state === 'floor' && g.body.translation().y < 0.05).map((g) => g.body.translation());
-      this.path = this.match.planner.route(p.x, p.z, tx, tz, { robots, ignorePole, avoidRings, squad: this.robot.squad })
-        || this.match.planner.route(p.x, p.z, tx, tz, { robots, ignorePole }) || [{ x: tx, z: tz }];
+      const poles = this.match.elements.poles;
+      // extra room round poles that hold rings, but not once we are heading for the Space Station (docking needs the room)
+      const ringedPoles = this.keepingAway() ? new Set(this.match.elements.rings.map((g) => poleOfRing(g, poles)).filter(Boolean)) : null;
+      this.path = this.match.planner.route(p.x, p.z, tx, tz, { robots, ignorePole, avoidRings, squad: this.robot.squad, stationKeepOut, ringedPoles })
+        || this.match.planner.route(p.x, p.z, tx, tz, { robots, ignorePole, stationKeepOut, ringedPoles })
+        || this.match.planner.route(p.x, p.z, tx, tz, { robots, ignorePole })
+        || this.match.planner.route(p.x, p.z, tx, tz, { ignorePole, stationKeepOut })   // nothing else worked: forget the other robots
+        || this.match.planner.route(p.x, p.z, tx, tz, { ignorePole }) || [{ x: tx, z: tz }];
       this.goal = { x: tx, z: tz }; this.replan = 0.7 * 60;
       while (this.path.length > 1 && Math.hypot(this.path[0].x - p.x, this.path[0].z - p.z) < 0.1) this.path.shift();
     }
@@ -102,13 +140,16 @@ export class Bot {
   }
 
   // Where to stand so the claw can come straight at a ring (rings near a wall must be faced square-on).
-  ringStandoff(t) {
+  ringStandoff(t, ring = null) {
     const p = this.pose();
+    // a Golden CORE inside its Vault tube can only be reached through the opening: come at it from that side
+    const vt = ring && ring.kind === 'gold' && this.match.elements.vaultRank(ring) >= 0 ? this.match.elements.vaults[ring.squad] : null;
     const reachDown = 0.227, R = reachDown + 0.22;
     let best = null, bestD = Infinity;
     for (let k = 0; k < 24; k++) {
       const a = (k / 24) * Math.PI * 2;
       const dirx = Math.sin(a), dirz = Math.cos(a);                   // robot faces this way when grabbing
+      if (vt && -dirx * vt.windowDir.x - dirz * vt.windowDir.z < 0.93) continue;   // not within about 21 degrees of straight at the opening
       const cx = t.x - dirx * reachDown, cz = t.z - dirz * reachDown;  // robot centre when the claw is on the ring
       const corners = [[0.215, 0.16], [-0.215, 0.16], [0.215, -0.16], [-0.215, -0.16]].map(([u, w]) =>
         ({ x: cx + u * Math.cos(a) + w * dirx, z: cz - u * Math.sin(a) + w * dirz }));
@@ -156,10 +197,15 @@ export class Bot {
   wantsPayload() {
     const r = this.robot, m = this.match;
     if (!BOT.payloadFirst) return false;
-    if (this.payloadGaveUp || m.humanSquads.has(r.squad) || !r.payload || r.payload.state !== 'reserve') return false;
-    if (m.timer.remaining < 45) return false;
-    if (r.slot === 0) return true;
-    return m.score[r.squad].payloadScored;
+    if (this.payloadGaveUp || (m.humanSquads.has(r.squad) && !BOT.autoHumanPlayer) || !r.payload || r.payload.state !== 'reserve') return false;
+    if (m.timer.remaining < BOT.payloadLastStart) return false;
+    if (r.slot === 0 || m.humanSquads.has(r.squad)) return true;   // on a person's Squad the bot fetches its Payload right away, the person drives robot 1
+    // Double Payload (both robots score their own Payload = Payload Bonus): robot 2 goes as soon as robot 1 has its Payload
+    // out of the Source Zone (so they don't crowd the corner), or has given up, or it has been scored.
+    if (m.score[r.squad].payloadScored) return true;
+    const mate = m.bots.find((b) => b !== this && b.robot.squad === r.squad && b.robot.payload);
+    if (!mate) return true;
+    return (mate.robot.payload.state !== 'reserve' && mate.state !== 'getPayload') || mate.payloadGaveUp;
   }
 
   pickRing() {
@@ -169,6 +215,7 @@ export class Bot {
     for (const r of this.match.elements.rings) {
       if (r.squad !== sq || r.state !== 'floor') continue;
       if (r.kind === 'gold' && !this.starburst()) continue;
+      if (this.match.elements.vaultRank(r) >= FIELD.vault.windowRings) continue;   // deeper in the Vault tube: not reachable yet, it drops down when the ones below are taken
       if ((this.blacklist.get(r) || 0) > now) continue;
       if (this.match.bots.some((b) => b !== this && b.target === r)) continue;
       const t = r.body.translation();
@@ -177,6 +224,7 @@ export class Bot {
       if (inSourceZone(other(sq), t.x, t.z)) continue;
       const st = this.match.elements.stations;
       if (Object.values(st).some((s) => Math.abs(t.x - s.cx) < 0.36 && Math.abs(t.z - s.cz) < 0.75)) continue;
+      if (this.keepingAway() && this.nearStation(t.x, t.z, 0.3)) continue;   // too close to a Space Station before LEVEL UP
       const crowded = this.match.elements.rings.some((o) => o.squad !== sq && o.state === 'floor' && Math.hypot(o.body.translation().x - t.x, o.body.translation().z - t.z) < 0.3);
       const cost = Math.hypot(t.x - p.x, t.z - p.z) + (r.kind === 'gold' ? -0.8 - t.y * 3 : 0) + (crowded ? 1.5 : 0);
       if (cost < bestCost) { bestCost = cost; best = r; }
@@ -222,10 +270,24 @@ export class Bot {
     // LEVEL UP: go to the Space Station (drop whatever is in the claw on the way)
     if (m.timer.remaining <= MATCH.levelUpSeconds - BOT.dockStartsAfterLevelUp && !['dock', 'docked'].includes(this.state)) {
       if (r.claw.held) r.setClaw(false);
+      this.dockEnd = null; this.lined = false;
       this.set('dock', null);
     }
 
-    if (this.unstick > 0) {
+    // Give way: standing still right next to a person's robot for a while -> back off and go round.
+    if (!['dock', 'docked'].includes(this.state)) {
+      const mp = this.pose(), v0 = r.body.linvel();
+      const person = m.robots.find((o) => o !== r && !o.bot && Math.hypot(o.body.translation().x - mp.x, o.body.translation().z - mp.z) < 0.8);
+      this.nearIdle = person && Math.hypot(v0.x, v0.z) < 0.06 ? (this.nearIdle || 0) + dt : 0;
+      if (this.nearIdle > BOT.giveWayAfter) { const q = person.body.translation(); this.giveWay = 1.5; this.giveFrom = { x: q.x, z: q.z }; this.nearIdle = 0; this.path = null; }
+    }
+    if (this.giveWay > 0) {
+      this.giveWay -= dt;
+      const gp = this.pose();
+      const ux = gp.x - this.giveFrom.x, uz = gp.z - this.giveFrom.z, un = Math.hypot(ux, uz) || 1;
+      this.steer(gp.x + (ux / un) * 0.8, gp.z + (uz / un) * 0.8, 0.6, { avoid: false });
+      this.note = 'giving way';
+    } else if (this.unstick > 0) {
       this.unstick -= dt;
       this.drive(-0.6, this.unstickTurn);
     } else {
@@ -234,7 +296,17 @@ export class Bot {
       const v = r.body.linvel();
       const trying = Math.abs(this.cmd.left + this.cmd.right) / 2 > 0.3;
       this.stuck = trying && Math.hypot(v.x, v.z) < 0.03 ? this.stuck + dt : 0;
-      if (this.stuck > 1.0 && this.state !== 'place') { this.path = null; if (this.target && this.state === 'approach') this.blacklist.set(this.target, this.match.time + 3); this.unstick = 0.6; this.unstickTurn = Math.random() < 0.5 ? -0.5 : 0.5; this.stuck = 0; }
+      // ...and by progress: trying to drive for 1.5 s but moved less than 5 cm (two robots pushing against each other jitter, so their speed is never exactly 0)
+      if (trying && this.state !== 'place' && this.state !== 'docked') {
+        const pp = this.pose();
+        this.progT = (this.progT || 0) + dt;
+        if (!this.progPos) this.progPos = { x: pp.x, z: pp.z };
+        if (this.progT >= 1.5) {
+          if (Math.hypot(pp.x - this.progPos.x, pp.z - this.progPos.z) < 0.05) this.stuck = 1.1;
+          this.progT = 0; this.progPos = null;
+        }
+      } else { this.progT = 0; this.progPos = null; }
+      if (this.stuck > 1.0 && this.state !== 'place') { this.path = null; if (this.target && this.state === 'approach') this.blacklist.set(this.target, this.match.time + 3); this.unstick = 0.7 + 0.6 * Math.random(); this.unstickTurn = Math.random() < 0.5 ? -0.5 : 0.5; this.stuck = 0; this.progT = 0; this.progPos = null; }
     }
     r.setDrive(this.cmd.left, this.cmd.right, dt);
     r.setManipulator(this.armDir, 0, dt);
@@ -252,7 +324,8 @@ export class Bot {
         if (ring) { this.set('approach', ring); break; }
         // nothing to do: wait near our Source Zone for the Human Player
         const [cx, cz] = FIELD.squads[r.squad].sourceCorner;
-        const wx = cx * (INNER - 0.75), wz = cz * (INNER - 0.75);
+        // each robot waits at its own spot (robot 2 a bit further out) so two bots don't stand in each other's way
+        const wx = cx * (INNER - 0.75 - 0.6 * r.slot), wz = cz * (INNER - 0.75);
         const dist = this.navigate(wx, wz, 0.6);
         if (dist < 0.15) this.drive(0, 0);
         this.note = 'waiting for rings';
@@ -261,13 +334,17 @@ export class Bot {
       case 'approach': {
         const ring = this.target;
         if (claw.held) { this.set('lift', claw.held); break; }
-        if (!ring || ring.state !== 'floor' || this.t > 12) { if (ring) this.blacklist.set(ring, m.time + 6); this.set('seek', null); break; }
+        // more time when the ring is far away (a long way round the field)
+        const farAway = ring ? Math.hypot(ring.body.translation().x - this.pose().x, ring.body.translation().z - this.pose().z) : 0;
+        if (!ring || ring.state !== 'floor' || this.t > 12 + 8 * farAway) { if (ring) this.blacklist.set(ring, m.time + 6); this.set('seek', null); break; }
         r.setClaw(false);
         const t = ring.body.translation(), p = this.pose(), g = this.grab();
+        // the ring got pushed next to a Space Station: give up on it for now (before LEVEL UP we stay away)
+        if (this.keepingAway() && this.nearStation(t.x, t.z, 0.3)) { this.blacklist.set(ring, m.time + 15); this.set('seek', null); break; }
         const dRing = Math.hypot(t.x - p.x, t.z - p.z);
         const armNeed = armForHeight(t.y - r.baseHeight());
         const dg = Math.hypot(t.x - g.x, t.z - g.z);
-        if (!this.aim || this.t < 0.05) this.aim = this.ringStandoff(t);
+        if (!this.aim || this.t < 0.05) this.aim = this.ringStandoff(t, ring);
         if (dRing > this.reach() + 0.35 && !this.final) {   // far: follow the route to a spot in front of the ring
           this.arm(dRing < 0.9 ? armNeed : PHYSICS.arm.startDeg);   // start lowering the arm on the way in
           if (this.aim.bad) { this.blacklist.set(ring, m.time + 8); this.set('seek', null); break; }
@@ -376,7 +453,7 @@ export class Bot {
         const d = this.navigate(sx * (INNER - 0.33), sz * (INNER - 0.33), 0.8);
         if (d < 0.06) this.drive(0, 0);
         this.note = 'getting the Payload';
-        if (this.t > 14) { this.payloadGaveUp = true; this.set('seek', null); }
+        if (this.t > BOT.payloadWaitSeconds || m.timer.remaining < BOT.payloadLastStart - 10) { this.payloadGaveUp = true; this.set('seek', null); }
         break;
       }
       case 'deliverPayload': {
@@ -387,12 +464,15 @@ export class Bot {
         const p = this.pose();
         const u = INNER - dx * p.x, w = INNER - dz * p.z;
         if (!this.reversing) {
-          const d = this.navigate(dx * (INNER - 0.8), dz * (INNER - 0.8), 1);
+          // Two Payloads must both fit in the Drop Zone: robot 1 puts its Payload near the diagonal, robot 2 shifted along the wall
+          const so = r.slot === 0 ? 0 : BOT.payloadSecondOffset;
+          const d = this.navigate(dx * (INNER - 0.8 - so), dz * (INNER - 0.8 + so), 1);
           if (d < 0.08) { const err = this.face(yawOut); if (Math.abs(err) < 0.05) { this.reversing = true; this.revT = 0; } }
         } else {
           this.revT += dt;
           const err = wrap(yawOut - p.yaw);
-          const along = (u - BOT.payloadDropAt + (w - BOT.payloadDropAt)) / 2;
+          const dropAt = BOT.payloadDropAt + (r.slot === 0 ? 0 : BOT.payloadSecondDeeper);
+          const along = (u - dropAt + (w - dropAt)) / 2;
           // where the Payload will land (about 0.31 m behind the robot centre)
           const lx = p.x - Math.sin(p.yaw) * 0.31, lz = p.z - Math.cos(p.yaw) * 0.31;
           const willScore = circleInside((x, z) => inDropZone(r.squad, x, z), lx, lz, FIELD.payload.size * 0.75);
@@ -400,7 +480,7 @@ export class Bot {
           else if (willScore) { this.drive(0, 0); r.dumpCargo(); this.set('dumpWait', null); }
           else { this.reversing = false; this.path = null; this.drive(0.4, 0); }   // blocked or off line: go round again
         }
-        if (this.t > 30) { this.payloadGaveUp = true; this.set('seek', null); }   // keep it in the bay, score rings instead
+        if (this.t > BOT.payloadDeliverSeconds) { this.payloadGaveUp = true; this.set('seek', null); }   // keep it in the bay, score rings instead
         this.note = 'Payload to the Drop Zone';
         break;
       }
@@ -414,7 +494,16 @@ export class Bot {
         // Approach along z from our end of the station, then drive up the ramp to the middle.
         const st = m.elements.stations[r.squad];
         const c = stationCentre(r.squad);
-        const end = this.robot.slot === 0 ? -1 : 1;
+        // Which end of the station to come in from: the nearer one, but not the one our team-mate is using (two robots on the
+        // platform come in from opposite ends). If we have been trying a long time and are still not lined up (blocked ramp end,
+        // team-mate in the way), try the other end.
+        if (this.dockEnd == null) {
+          const near = this.pose().z < c.z ? -1 : 1;
+          const mate = m.bots.find((b) => b !== this && b.robot.squad === r.squad && b.dockEnd != null);
+          this.dockEnd = mate && mate.dockEnd === near ? -near : near;
+        }
+        if (this.t > BOT.dockRetryAfter && !this.lined && !st.supported(r)) { this.dockEnd = -this.dockEnd; this.path = null; this.t = 0; }
+        const end = this.dockEnd;
         const partner = m.bots.find((b) => b !== this && b.robot.squad === r.squad);
         const goal = partner || m.robots.some((o) => o !== r && o.squad === r.squad && st.supported(o)) ? end * 0.17 : 0;
         const outZ = c.z + end * (FIELD.spaceStation.platformZ / 2 + FIELD.spaceStation.rampLength + 0.5);
@@ -442,7 +531,11 @@ export class Bot {
         // BALANCE: one robot per Squad shuffles toward the high end until the platform is level.
         // Only Hard bots actively chase this (it's the tricky end-game move); Easy and Medium just park.
         const st = m.elements.stations[r.squad];
-        const leader = !m.bots.some((b) => b !== this && b.robot.squad === r.squad && b.state === 'docked' && b.robot.slot < r.slot);
+        // not on the platform (slid off, or never got fully on): do not just sit there, go and dock again
+        this.offT = st.supported(r) ? 0 : (this.offT || 0) + dt;
+        if (this.offT > BOT.redockAfter) { this.offT = 0; this.lined = false; this.dockEnd = null; this.path = null; this.set('dock', null); break; }
+        // the robot that shuffles to balance: the first docked robot that is really on the platform (a second robot takes over if it is not)
+        const leader = !m.bots.some((b) => b !== this && b.robot.squad === r.squad && b.state === 'docked' && m.elements.stations[r.squad].supported(b.robot) && b.robot.slot < r.slot);
         if (BOT.doubleBalance && leader && st.supported(r) && !st.level) {
           const towardPlusZ = st.tiltDeg < 0;                       // -z end is down: move toward +z
           const facingPlusZ = Math.cos(this.pose().yaw) > 0;

@@ -11,7 +11,8 @@ import { FIELD } from '../../config/field.js';
 
 export class Cameras {
   // players: the robots driven by people (1 or 2)
-  constructor(renderer, players = [], squad = CAMERA.playerSquad) {
+  constructor(renderer, players = [], squad = CAMERA.playerSquad, chaseCfg = CAMERA.chase) {
+    this.chaseCfg = chaseCfg;
     const aspect = window.innerWidth / window.innerHeight;
     const d = CAMERA.driver;
     const side = FIELD.squads[players[0]?.squad || squad].zSide;
@@ -34,7 +35,7 @@ export class Cameras {
     this.controls.update();
 
     // one chase camera per player
-    this.chase = players.map(() => new THREE.PerspectiveCamera(CAMERA.chase.fov, aspect, 0.03, 60));
+    this.chase = players.map(() => new THREE.PerspectiveCamera(chaseCfg.fov, aspect, 0.03, 60));
     this.chaseReady = false;
 
     this.modes = players.length >= 2 ? ['split', 'field', 'orbit'] : players.length === 1 ? ['driver', 'chase', 'field', 'orbit'] : ['field', 'driver', 'orbit'];
@@ -54,7 +55,7 @@ export class Cameras {
 
   // Chase cameras sit behind and above each robot and follow it smoothly.
   update(dt) {
-    const c = CAMERA.chase;
+    const c = this.chaseCfg;
     const k = this.chaseReady ? 1 - Math.exp(-dt * c.smoothing) : 1;
     this.players.forEach((r, i) => {
       const p = r.body.translation(), yaw = r.yaw();

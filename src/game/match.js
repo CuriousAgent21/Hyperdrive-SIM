@@ -2,6 +2,7 @@
 // One match: the field elements, up to 4 robots (you, a second player, bots), the Human Players,
 // the timer, scoring, STARBURST and automatic fouls. main.js only draws it and passes in key presses.
 
+import * as THREE from 'three';
 import { PHYSICS } from '../../config/physics.js';
 import { FIELD } from '../../config/field.js';
 import { STARBURST } from '../../config/rules.js';
@@ -30,6 +31,7 @@ export const SETUPS = {
             { squad: 'blue', slot: 0, driver: 2 }, { squad: 'blue', slot: 1, driver: 'bot' }],
   coop:    [{ squad: 'red', slot: 0, driver: 1 }, { squad: 'red', slot: 1, driver: 2 },
             { squad: 'blue', slot: 0, driver: 'bot' }, { squad: 'blue', slot: 1, driver: 'bot' }],
+  tutorial2: [{ squad: 'red', slot: 0, driver: 1 }, { squad: 'blue', slot: 0, driver: 2 }],   // the 2-player tutorial: one robot each, no bots
   bots:    [{ squad: 'red', slot: 0, driver: 'bot' }, { squad: 'red', slot: 1, driver: 'bot' },
             { squad: 'blue', slot: 0, driver: 'bot' }, { squad: 'blue', slot: 1, driver: 'bot' }],
 };
@@ -71,6 +73,8 @@ export class Match {
     this.scoredSet = new Set();
     this.score = computeScore(this.#scoreArgs());
     this.ended = false;
+    this.endedEarly = false;
+    this.tutorial = false;                    // main.js sets this for the tutorial: the clock stands still and nothing is scored as a foul
   }
 
   get started() { return this.timer.state !== 'idle'; }
@@ -84,12 +88,15 @@ export class Match {
     switch (action) {
       case 'clawToggle': {
         robot.toggleClaw();
-        const v = this.elements.vaults[robot.squad], g = robot.grabWorld({ x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; } });
+        const v = this.elements.vaults[robot.squad], g = robot.grabWorld(new THREE.Vector3());
         if (!v.open && Math.hypot(g.x - v.x, g.z - v.z) < 0.25) this.say('The Vault is locked until your STARBURST is active.', robot.squad);
         break;
       }
       case 'cargo': this.cargo(robot); break;
-      case 'starburst': this.pressStarburst(robot.squad, robot.name); break;
+      case 'starburst':
+        if (this.tutorial) this.say('In a match you press this once your Squad has scored enough CORE. Pressing it early is a Major foul.', robot.squad);
+        else this.pressStarburst(robot.squad, robot.name);
+        break;
       case 'hpCore': this.hpCore(robot.squad); break;
       case 'hpPayload': this.hpPayload(robot.squad); break;
       case 'speedUp': case 'speedDown': {
@@ -157,7 +164,12 @@ export class Match {
     this.world.step();
     if (running) {
       this.time += dt;
-      this.timer.advance(dt);
+      if (!this.tutorial) this.timer.advance(dt);
+      for (const r of this.robots) {
+        if (r.bot) continue;
+        const still = Math.hypot(r.body.linvel().x, r.body.linvel().z) < 0.05 && r.footprint().every((q) => inSourceZone(r.squad, q.x, q.z));
+        r.waitInSource = still ? (r.waitInSource || 0) + dt : 0;
+      }
       this.#humanPlayers(dt);
       if (this.timer.state === 'over') this.#end();
     }
@@ -166,14 +178,18 @@ export class Match {
   // Bot Squads' Human Players keep a couple of CORE in their Source Zone.
   #humanPlayers(dt) {
     for (const sq of ['red', 'blue']) {
-      if (this.humanSquads.has(sq)) continue;
-      // bot Human Player: Payload into a robot waiting in the Source Zone, and the STARBURST button when allowed
+      const human = this.humanSquads.has(sq);
+      if (human && !BOT.autoHumanPlayer) continue;     // a person's Squad: only works by itself if BOT.autoHumanPlayer is on
+      // Payload into a robot waiting in the Source Zone: a bot that asked for it, or (if allowed) a robot a person drives
       for (const r of this.robots) {
-        if (r.squad !== sq || r.cargo || r.payload?.state !== 'reserve' || !r.bot || r.bot.state !== 'getPayload') continue;
-        if (r.footprint().every((q) => inSourceZone(sq, q.x, q.z)) && Math.hypot(r.body.linvel().x, r.body.linvel().z) < 0.05) r.loadCargo(r.payload);
+        if (r.squad !== sq || r.cargo || r.payload?.state !== 'reserve') continue;
+        const waiting = r.bot ? r.bot.state === 'getPayload' : (BOT.autoPayloadForPlayers && r.waitInSource > 1.5);
+        if (!waiting) continue;
+        if (r.footprint().every((q) => inSourceZone(sq, q.x, q.z)) && Math.hypot(r.body.linvel().x, r.body.linvel().z) < 0.05) { r.loadCargo(r.payload); if (!r.bot) this.say(`Payload loaded onto ${r.name}.`, sq); }
       }
       const s = this.score[sq];
-      if (!this.starburst[sq].active && s.payloadScored && s.coresScored >= starburstThreshold(true)) this.pressStarburst(sq, `${sq} Human Player`);
+      // the STARBURST button is still pressed by a person on a person's Squad (that is their strategy choice)
+      if (!human && !this.starburst[sq].active && s.payloadScored && s.coresScored >= starburstThreshold(true)) this.pressStarburst(sq, `${sq} Human Player`);
       this.hpClock[sq] += dt;
       if (this.hpClock[sq] < BOT.humanPlayerEvery) continue;
       this.hpClock[sq] = 0;
@@ -183,13 +199,22 @@ export class Match {
     }
   }
 
+  // End the match right now (the End game button, or Cmd/Ctrl + Delete). Scores what is on the field at this moment.
+  endNow() {
+    if (this.timer.state !== 'running' || this.ended) return;
+    this.endedEarly = true;
+    this.timer.state = 'over';
+    this.#end();
+  }
+
   #end() {
     if (this.ended) return;
     this.ended = true;
     for (const r of this.robots) { r.disabled = true; r.setDrive(0, 0); }
     this.score = computeScore(this.#scoreArgs());
     const { red, blue } = this.score;
-    this.say(red.total === blue.total ? `Time! It is a tie, ${red.total} - ${blue.total}.` : `Time! ${red.total > blue.total ? 'RED' : 'BLUE'} wins ${Math.max(red.total, blue.total)} - ${Math.min(red.total, blue.total)}.`);
+    const head = this.endedEarly ? 'Game ended.' : 'Time!';
+    this.say(red.total === blue.total ? `${head} It is a tie, ${red.total} - ${blue.total}.` : `${head} ${red.total > blue.total ? 'RED' : 'BLUE'} wins ${Math.max(red.total, blue.total)} - ${Math.min(red.total, blue.total)}.`);
   }
 
   // ---------- once per drawn frame ----------

@@ -18,10 +18,24 @@ export const BOT = {
   payloadFirst: BOT_LEVELS.medium.payloadFirst,
   doubleBalance: BOT_LEVELS.medium.doubleBalance,
   clearance: 0.02,             // m, how far above the pole top the ring's bottom is held when placing
+  autoHumanPlayer: true,       // the Human Player of a Squad with a person on it also works by itself (CORE when it runs low, Payload for the bot)
+  autoPayloadForPlayers: true, // ...and loads the Payload on YOUR robot when it waits still, fully inside the Source Zone (F still works too)
+  slowNearRobots: true,        // bots slow down when another robot is right ahead, so they never ram it
+  payloadLastStart: 40,        // s left: a bot does not start a Payload run after this (a run takes about 30 s)
+  payloadWaitSeconds: 45,      // s a bot spends driving to its Source Zone and waiting for the Payload before it gives up (was 14, then 25: the way round the Space Station and the other bots takes about 25 s)
+  giveWayAfter: 2,             // s a bot may stand still right next to a person's robot before it backs off and goes round
+  humanSpace: 0.75,            // m, bots push away from a robot a person drives inside this distance (a bit firmer than for bots)
+  poleExtraClearance: 0.08,    // m of extra room bots keep round a pole that already has rings on it
+  stationKeepOut: 0.05,        // m of extra gap (on top of the robot's half-width), bots keep this from a Space Station until LEVEL UP (so they don't climb it or get stuck under it)
+  dockRetryAfter: 20,          // s: a bot that has not got onto its Space Station after this long tries from the other end
+  redockAfter: 2.5,            // s: a docked bot that is not on the platform any more goes and docks again
   dockStartsAfterLevelUp: 2,   // s after LEVEL UP starts, bots go to their Space Station
   humanPlayerEvery: 2.5,       // s, a bot Squad's Human Player adds a CORE this often...
   humanPlayerKeep: 2,          // ...while fewer than this many of its CORE lie in the Source Zone
-  payloadDropAt: 0.43,         // m from each wall of the Drop Zone corner where the robot stops to tip out the Payload
+  payloadSecondOffset: 0.10,   // m: robot 2 stages this far along the Drop Zone wall, so its Payload lands beside robot 1's (both must fit inside the triangle)
+  payloadSecondDeeper: 0.04,   // m: ...and reverses this much less far into the corner (its Payload lands near the wall)
+  payloadDeliverSeconds: 50,   // s a bot may take to get its Payload into the Drop Zone before it gives up (was 30: too short with the detour round the Space Station)
+  payloadDropAt: 0.40,         // m from each wall of the Drop Zone corner where the robot stops to tip out the Payload
 };
 
 // Call once before a match starts (main.js does this from the Home page's choice).

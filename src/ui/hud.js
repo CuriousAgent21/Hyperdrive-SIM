@@ -13,19 +13,30 @@ export function modelsSummary(robotStatus, arenaStatus) {
 }
 
 export class Hud {
-  constructor({ robot, arena, keys }) {
-    this.keys = keys;
-    this.players = [1];
-    this.showKeys(keys);
+  // keysets = { one, two }; players = the player numbers in this match, e.g. [1] or [1, 2]
+  constructor({ robot, arena, keysets, players = [1] }) {
+    this.keysets = keysets;
+    this.players = players;
+    this.thisMatch = players.length > 1 ? 'two' : 'one';     // the key set this match really uses
+    this.view = this.thisMatch;                              // the key set the panel is showing
+    for (const b of $('keys-mode').querySelectorAll('button')) b.onclick = () => { this.view = b.dataset.v; this.showKeys(); b.blur(); };
+    this.showKeys();
     const toggle = () => $('panel').classList.toggle('hidden-panel');
     window.addEventListener('keydown', (e) => { if (e.code === 'Tab') { e.preventDefault(); toggle(); } });
     $('keys-btn').onclick = (e) => { toggle(); e.currentTarget.blur(); };
   }
 
-  showKeys(keys, players = this.players) {
-    this.keys = keys; this.players = players;
+  // Draw the list for the key set being viewed: 1 player (Player 1 only) or 2 players (both halves of the keyboard).
+  showKeys() {
+    const keys = this.keysets[this.view];
+    for (const b of $('keys-mode').querySelectorAll('button')) b.classList.toggle('sel', b.dataset.v === this.view);
     const list = $('keys');
     list.innerHTML = '';
+    const note = document.createElement('div'); note.className = 'sub';
+    note.textContent = (this.view === this.thisMatch ? 'These keys are used in this match.' : 'Not used in this match - just for checking.')
+      + (this.view === 'two' ? ' Player 1: left half of the keyboard. Player 2: right half.' : '');
+    list.appendChild(note);
+    const players = this.view === 'two' ? [1, 2] : [1];
     for (const p of players) {
       if (players.length > 1) { const h = document.createElement('div'); h.className = 'sub'; h.textContent = `Player ${p}`; list.appendChild(h); }
       for (const action of [...PLAYER_ACTIONS, ...(p === 1 ? ['switchCamera'] : [])]) {

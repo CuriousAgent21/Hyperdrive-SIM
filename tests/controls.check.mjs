@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createWorld } from '../src/game/world.js';
 import { buildField } from '../src/game/fieldBuild.js';
 import { Robot } from '../src/game/robot.js';
-import { KEYS } from '../config/controls.js';
+import { KEYS, KEYS_2P, KEYSETS } from '../config/controls.js';
 import { PHYSICS } from '../config/physics.js';
 import { MATCH } from '../config/rules.js';
 import { loadKeys, saveKeys, rebind, keyName } from '../src/game/keymap.js';
@@ -23,6 +23,25 @@ check('Arrow up / down move the arm', KEYS.armUp === 'ArrowUp' && KEYS.armDown =
 check('Space is STARBURST', KEYS.starburst === 'Space');
 check('Left / Right arrows change speed', KEYS.speedDown === 'ArrowLeft' && KEYS.speedUp === 'ArrowRight');
 check('no key is used twice', new Set(Object.values(KEYS)).size === Object.keys(KEYS).length);
+
+// 2-player keys: Player 1 only on the left half of the keyboard, Player 2 only on the right half
+const LEFT = new Set(['KeyQ','KeyW','KeyE','KeyR','KeyT','KeyA','KeyS','KeyD','KeyF','KeyG','KeyZ','KeyX','KeyC','KeyV','KeyB']);
+const RIGHT = new Set(['KeyY','KeyU','KeyI','KeyO','KeyP','KeyH','KeyJ','KeyK','KeyL','KeyN','KeyM','Comma','Period']);
+const p1k = Object.entries(KEYS_2P).filter(([a]) => !a.startsWith('p2_')).map(([, c]) => c);
+const p2k = Object.entries(KEYS_2P).filter(([a]) => a.startsWith('p2_')).map(([, c]) => c);
+check('2-player: Player 1 keys are all on the left half', p1k.every((c) => LEFT.has(c)), p1k.join(' '));
+check('2-player: Player 2 keys are all on the right half', p2k.every((c) => RIGHT.has(c)), p2k.join(' '));
+check('2-player: no key is used twice', new Set(Object.values(KEYS_2P)).size === Object.keys(KEYS_2P).length);
+check('2-player: same actions as the 1-player set (plus camera for P1)', Object.keys(KEYS_2P).sort().join() === Object.keys(KEYS).sort().join());
+check('2-player: no arrow keys or Space', !Object.values(KEYS_2P).some((c) => c.startsWith('Arrow') || c === 'Space'));
+check('1-player keys did not change (W/A/S/D, arrows, Space)', KEYSETS.one === KEYS && KEYS.armUp === 'ArrowUp' && KEYS.starburst === 'Space');
+const mem2 = { d: {}, getItem(k) { return this.d[k] ?? null; }, setItem(k, v) { this.d[k] = v; } };
+saveKeys({ ...KEYS_2P, forward: 'KeyS' }, mem2, 'two');   // duplicate of "back"
+const k2 = loadKeys(mem2, 'two');
+check('2-player save: a duplicate falls back to the 2-player defaults', k2.forward === 'KeyW' && k2.back === 'KeyS');
+check('a 2-player save does not touch the 1-player keys', loadKeys(mem2, 'one').armUp === 'ArrowUp');
+saveKeys(rebind(KEYS_2P, 'forward', 'KeyB').keys, mem2, 'two');
+check('2-player rebind saves and loads', loadKeys(mem2, 'two').forward === 'KeyB' && loadKeys(mem2, 'one').forward === 'KeyW');
 
 // Rebinding
 const r1 = rebind(KEYS, 'forward', 'KeyT');

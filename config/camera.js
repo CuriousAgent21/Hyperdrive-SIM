@@ -20,6 +20,9 @@ export const CAMERA = {
     fov: 62,
     smoothing: 6,              // how quickly it catches up (bigger = stiffer)
   },
+  tutorial: {                 // closer chase camera used by the tutorial, so you can see the robot's arm and claw
+    behind: 0.7, height: 0.62, lookAhead: 0.2, fov: 58, smoothing: 6,
+  },
   orbit: {
     position: [0, 4.2, -4.6],
     target: [0, 0, 0],

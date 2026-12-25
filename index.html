@@ -2,8 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>HYPERDRIVE Simulator</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="HYPERDRIVE" />
   <meta name="claude:search" content="A 3D robotics game simulator: two robots per team, Red vs Blue, drive a robot with an arm and claw, pick up rings and place them on poles, balance on a Space Station, in a 2:30 match. Space-themed, with bots at three difficulty levels. Similar to a small arcade robot-arena game." />
   <style>
     :root {
@@ -37,33 +39,102 @@
     dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
     #models { text-align: left; grid-column: 1 / -1; color: var(--accent); }
     hr { border: 0; border-top: 1px solid var(--line); margin: 10px 0; }
+    #settings-btn { position: fixed; left: 16px; top: 148px; z-index: 20; padding: 8px 12px; font: inherit; font-size: 13px; color: var(--text); cursor: pointer; }
+    #settings { left: auto; right: 16px; top: 64px; bottom: auto; max-height: calc(100vh - 150px); width: 340px; z-index: 20; display: flex; flex-direction: column; }
+    #testbadge { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 4; padding: 3px 12px; border-radius: 999px; background: var(--accent); color: #1a1a1a; font-size: 12px; font-weight: 800; letter-spacing: .08em; }
+    #testbadge[hidden] { display: none; }
+    #settings-body { overflow-y: auto; flex: 1; padding-right: 4px; }
+    #settings.hidden-panel { display: none; }
+    .set-row { display: grid; grid-template-columns: 1fr 90px 44px; gap: 6px; align-items: center; margin: 4px 0; font-size: 12px; }
+    .set-row.changed span { color: var(--accent); font-weight: 700; }
+    .set-row output { text-align: right; font-variant-numeric: tabular-nums; }
+    body.touch #settings-btn, body.touch #settings { display: none; }
+    .modebar { display: flex; gap: 6px; margin: 4px 0 10px; }
+    .modebar button { flex: 1; padding: 5px 8px; font: inherit; font-size: 12px; font-weight: 700; color: var(--text); background: rgba(255,255,255,.07);
+      border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+    .modebar button.sel { background: var(--accent); color: #1a1a1a; border-color: var(--accent); }
     .key-row { display: flex; align-items: center; gap: 10px; margin: 4px 0; }
     kbd { min-width: 26px; padding: 2px 7px; text-align: center; border: 1px solid var(--line); border-bottom-width: 2px;
       border-radius: 6px; background: rgba(255, 255, 255, 0.07); font-weight: 600; font-size: 12px; }
 
     /* scoreboard */
     #scorebar { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: stretch; gap: 8px; z-index: 2; }
-    .team { min-width: 150px; padding: 8px 14px; text-align: center; }
-    .team .score { font-size: 32px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+    .team { min-width: 108px; padding: 6px 10px; text-align: center; }
+    .team .score { font-size: 28px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
     .team .name { font-size: 11px; letter-spacing: .14em; font-weight: 700; }
     .team.red { border-color: rgba(226,70,61,.7); } .team.red .name { color: var(--red); }
     .team.blue { border-color: rgba(61,111,226,.8); } .team.blue .name { color: #6f97ff; }
-    .team .sb { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .team .sb { font-size: 10px; color: var(--muted); margin-top: 3px; }
     .team .sb.on { color: var(--accent); font-weight: 700; }
-    .mid { padding: 6px 18px 8px; text-align: center; min-width: 170px; }
-    #timer { font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.05; }
+    .mid { padding: 6px 12px; text-align: center; display: flex; align-items: center; justify-content: center; gap: 12px; }
+    .mid .clock { min-width: 80px; }
+    #timer { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.05; }
     #timer.low { color: #ff6b6b; }
     #phase { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
     #phase.levelup { color: var(--accent); font-weight: 700; }
-    #starmap { display: flex; flex-direction: column; gap: 3px; align-items: center; margin-top: 5px; font-size: 10px; color: var(--muted); }
-    #starmap-pips { display: flex; flex-direction: column-reverse; gap: 4px; }   /* first ring = bottom, shown at the bottom */
-    #starmap i { width: 20px; height: 20px; border-radius: 50%; border: 4px solid #999; display: inline-block; }
-    #starmap i.gold { border-color: #e8b923; } #starmap i.squad { border-color: #ddd; }
+    /* Star Map: one column of rings on each side of the timer, in each Squad's colour. First ring = bottom. */
+    .starmap { display: flex; flex-direction: column-reverse; gap: 3px; align-items: center; }
+    .starmap i { width: 12px; height: 12px; border-radius: 50%; border: 3px solid #999; display: inline-block; }
+    .starmap i.gold { border-color: #e8b923; }
+    #starmap-red i.squad { border-color: var(--red); }
+    #starmap-blue i.squad { border-color: #6f97ff; }
     #speeds { position: fixed; top: 168px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; z-index: 2; }
     .speedline { display: flex; align-items: center; gap: 6px; padding: 4px 10px; font-size: 12px; color: var(--muted); }
     .speedline b { color: var(--text); min-width: 40px; font-variant-numeric: tabular-nums; }
     .seg { display: flex; gap: 3px; } .seg i { width: 16px; height: 7px; border-radius: 2px; background: rgba(255,255,255,.16); }
     .seg i.on { background: var(--accent); }
+
+    /* touch controls (phones and iPads) */
+    #touch { position: fixed; inset: 0; z-index: 4; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+    #touch[hidden] { display: none; }
+    #touch .tb { position: absolute; pointer-events: auto; touch-action: none; display: flex; align-items: center; justify-content: center; text-align: center;
+      width: 58px; height: 58px; border-radius: 14px; font: 800 11px/1.1 inherit; color: #fff; letter-spacing: 0;
+      background: rgba(20,24,34,.55); border: 2px solid rgba(255,255,255,.35); backdrop-filter: blur(4px); }
+    #touch .tb.on { background: rgba(255,210,60,.55); border-color: #ffd23c; }
+    #touch .tb.big { width: 84px; height: 84px; border-radius: 50%; font-size: 14px; }
+    #touch .tb.pill { width: 70px; height: 40px; border-radius: 20px; font-size: 11px; }
+    #touch .tb.star { border-color: #ffb13c; }
+    #touch .stick { position: absolute; left: 24px; bottom: 24px; width: 150px; height: 150px; border-radius: 50%; pointer-events: auto; touch-action: none;
+      background: rgba(20,24,34,.45); border: 2px solid rgba(255,255,255,.35); backdrop-filter: blur(4px); }
+    #touch .knob { position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; margin: -31px 0 0 -31px; border-radius: 50%;
+      background: rgba(255,255,255,.55); border: 2px solid #fff; pointer-events: none; }
+    body.tutorial #touch { display: none; }
+    /* on a touch screen: smaller scoreboard, messages in the top-left, no Keys button */
+    body.touch #scorebar { transform: translateX(-50%) scale(.6); transform-origin: top center; }
+    body.touch #speeds { top: 104px; }
+    body.touch #keys-btn, body.touch #panel { display: none; }
+    body.touch #feed { top: 8px; bottom: auto; left: 8px; transform: none; width: min(300px, 32vw); }
+    body.touch #feed div { font-size: 11px; padding: 4px 8px; }
+    body.touch.tutorial #speeds { top: auto; bottom: 62px; }
+
+    /* tutorial */
+    body.tutorial #speeds { top: auto; bottom: 62px; }
+    #tutorial[hidden] { display: none; }
+    .tcard { position: fixed; top: 16px; left: 16px; width: min(370px, 46vw); padding: 12px 16px 12px; z-index: 5; font-size: 13px; line-height: 1.45; }
+    .tcard.p2 { left: calc(50% + 16px); }
+    .tcard .thead { font-weight: 800; font-size: 12px; letter-spacing: .08em; margin-bottom: 4px; }
+    .tcard .thead.red { color: var(--red); } .tcard .thead.blue { color: var(--blue); }
+    .tcard .ttitle { font-size: 17px; font-weight: 800; margin-bottom: 4px; }
+    .tcard .tcount { font-size: 11px; font-weight: 600; color: var(--muted); margin-left: 6px; }
+    .tcard .ttext { color: var(--muted); margin-bottom: 8px; }
+    .tkeys { display: grid; gap: 6px; }
+    .tkey { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; background: rgba(255,255,255,.06); border: 1px solid transparent; }
+    .tkey kbd { min-width: 38px; padding: 6px 10px; font-size: 15px; font-weight: 800; }
+    .tkey span { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+    .tkey small { color: var(--muted); font-size: 11px; }
+    .tkey.ok { border-color: #35d07a; background: rgba(53,208,122,.14); }
+    .tkey.ok small { color: #6ff0a3; font-weight: 700; }
+    .tbar { display: block; height: 5px; border-radius: 3px; background: rgba(255,255,255,.14); overflow: hidden; }
+    .tbar b { display: block; height: 100%; background: var(--accent); }
+    .tgood { margin-top: 8px; color: #6ff0a3; font-weight: 800; }
+    .tbtns { display: flex; gap: 8px; margin-top: 10px; }
+    .tplan { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 40px); overflow: auto;
+      padding: 18px 22px; z-index: 6; font-size: 14px; line-height: 1.45; background: rgba(14,17,26,.94); }
+    .tplan h3 { margin: 0 0 8px; font-size: 20px; }
+    .tplan ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+    .tplan li b { display: block; }
+    .tplan li span { color: var(--muted); }
+    .tplan .tnote { color: var(--muted); font-size: 13px; margin: 12px 0 0; }
 
     /* split screen */
     #split-labels .splitline { position: fixed; top: 0; bottom: 0; left: 50%; width: 3px; transform: translateX(-50%); background: rgba(255,255,255,.55); z-index: 1; }
@@ -104,7 +175,17 @@
     .map-row button.waiting { background: var(--accent); color: #1a1a1a; }
     #map-msg { min-height: 20px; margin: 10px 0; color: var(--accent); font-size: 13px; }
     .row-btns { display: flex; gap: 10px; justify-content: center; }
+    #sbready { position: fixed; top: 204px; left: 50%; transform: translateX(-50%); z-index: 4; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
+    #sbready div { padding: 9px 20px; border-radius: 12px; background: rgba(40,30,0,.86); border: 2px solid #ffd54a; color: #ffe9a0; font-weight: 800; font-size: 16px;
+      letter-spacing: .04em; box-shadow: 0 0 22px rgba(255,200,40,.55); animation: sbpulse 1s ease-in-out infinite alternate; }
+    #sbready div.red { border-color: #ff6a5a; box-shadow: 0 0 22px rgba(255,90,70,.6); } #sbready div.blue { border-color: #6f97ff; box-shadow: 0 0 22px rgba(90,130,255,.6); }
+    #sbready kbd { display: inline-block; padding: 1px 9px; margin: 0 3px; border-radius: 6px; background: #ffd54a; color: #231a00; font: inherit; }
+    body.touch #sbready { top: 112px; }
+    @keyframes sbpulse { from { transform: scale(1); } to { transform: scale(1.06); } }
     #menu-btn { position: fixed; right: 16px; top: 16px; z-index: 5; }
+    #end-btn { position: fixed; right: 92px; top: 16px; z-index: 5; }
+    #endconfirm { z-index: 12; }
+    body.tutorial #end-btn, body.tutorial #settings-btn, body.tutorial #settings { display: none; }
     #results { border-collapse: collapse; margin: 6px auto 16px; font-size: 14px; }
     #results th, #results td { padding: 4px 14px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
     #results th:first-child, #results td:first-child { text-align: left; color: var(--muted); }
@@ -173,20 +254,30 @@
   <div id="scorebar" hidden>
     <div class="team red glass"><div class="name">RED</div><div class="score" id="score-red">0</div><div class="sb" id="sb-red">STARBURST 0/10</div></div>
     <div class="mid glass">
-      <div id="timer">2:30</div>
-      <div id="phase">ready</div>
-      <div id="starmap"><span class="smlabel">STAR MAP</span><span id="starmap-pips" title="Order on a Star Pole: bottom ring at the bottom"></span></div>
+      <div class="starmap" id="starmap-red" title="Red Star Map: build the Star Pole in this order, bottom ring first (gold = Golden CORE)"></div>
+      <div class="clock"><div id="timer">2:30</div><div id="phase">ready</div></div>
+      <div class="starmap" id="starmap-blue" title="Blue Star Map: build the Star Pole in this order, bottom ring first (gold = Golden CORE)"></div>
     </div>
     <div class="team blue glass"><div class="name">BLUE</div><div class="score" id="score-blue">0</div><div class="sb" id="sb-blue">STARBURST 0/10</div></div>
   </div>
   <div id="speeds" hidden></div>
   <div id="feed"></div>
+  <div id="sbready"></div>
   <div id="split-labels" hidden>
     <div class="splitname" id="split-1">PLAYER 1</div>
     <div class="splitline"></div>
     <div class="splitname right" id="split-2">PLAYER 2</div>
   </div>
+  <button id="end-btn" class="btn small" hidden title="End the match now (Cmd/Ctrl + Delete)">End game</button>
   <button id="menu-btn" class="btn small" hidden>Menu</button>
+  <div id="endconfirm" class="screen" hidden>
+    <h2>End the game now?</h2>
+    <p>The score is counted as it is this second.</p>
+    <div class="row-btns">
+      <button id="end-yes" class="btn primary">End game</button>
+      <button id="end-no" class="btn">Keep playing</button>
+    </div>
+  </div>
 
   <section id="home" class="screen">
     <h2>HYPERDRIVE</h2>
@@ -204,6 +295,11 @@
       <button data-v="arcade">Arcade (Stage 1)</button>
       <button data-v="realistic">Realistic (Stage 2)</button>
     </div>
+    <div class="optlabel">Test mode (Settings sliders stay open during the match)</div>
+    <div class="opts" id="opt-test">
+      <button data-v="off">Off: normal match</button>
+      <button data-v="on">On: test mode</button>
+    </div>
     <div class="optlabel">Bot difficulty</div>
     <div class="opts" id="opt-difficulty">
       <button data-v="easy">Easy</button>
@@ -213,11 +309,17 @@
     <div class="hint" id="opt-hint"></div>
     <button id="play" class="btn primary">Play</button>
     <button id="mapping" class="btn">Button Mapping</button>
+    <div class="optlabel">New here? Learn the controls</div>
+    <button id="tut1" class="btn">Tutorial: 1 player</button>
+    <button id="tut2" class="btn">Tutorial: 2 players (split screen)</button>
+    <button id="offline-btn" class="btn">Save for offline (no internet)</button>
+    <div class="hint" id="offline-msg"></div>
   </section>
 
   <section id="mappingscreen" class="screen" hidden>
     <h2>Button Mapping</h2>
-    <p>Click a key button, then press the new key. Esc cancels. Player 2 keys are used in 2-player matches.</p>
+    <p>Click a key button, then press the new key. Esc cancels. There are two sets: <b>1 player</b> and <b>2 players</b> (Player 1 on the left half of the keyboard, Player 2 on the right half). Pick the set to change:</p>
+    <div class="modebar" id="map-mode"><button data-v="one">1 player keys</button><button data-v="two">2 players keys</button></div>
     <div id="mapping-list"></div>
     <div id="map-msg"></div>
     <div class="row-btns">
@@ -234,11 +336,22 @@
     <button id="tomenu" class="btn">Main menu</button>
   </section>
 
+  <div id="testbadge" hidden>TEST MODE</div>
+  <button id="settings-btn" class="glass" hidden title="Change speeds and other values">&#9881; Settings</button>
+  <aside class="panel glass hidden-panel" id="settings">
+    <h1>Settings <button id="settings-close" class="btn small" style="float:right">Close</button></h1>
+    <div id="settings-body"></div>
+    <div class="modebar"><button id="settings-reset">Reset to defaults</button><button id="settings-all">All values...</button></div>
+  </aside>
   <button id="keys-btn" class="glass" title="Show / hide the controls (Tab)">&#9000; Keys</button>
   <aside class="panel glass hidden-panel" id="panel">
     <h1>Controls</h1>
+    <div class="modebar" id="keys-mode"><button data-v="one">1 player</button><button data-v="two">2 players</button></div>
     <div id="keys"></div>
   </aside>
+
+  <div id="touch" hidden></div>
+  <div id="tutorial" hidden></div>
 
   <div id="error" hidden></div>
   <script type="module" src="/src/main.js"></script>

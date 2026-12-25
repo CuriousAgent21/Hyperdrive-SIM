@@ -1,10 +1,10 @@
 // src/ui/menus.js
 // The Home page (who plays, physics), Button Mapping, the scoreboard, the message feed and the "Time!" screen.
 
-import { KEY_LABELS, PLAYER_ACTIONS } from '../../config/controls.js';
+import { KEY_LABELS, PLAYER_ACTIONS, KEYSETS } from '../../config/controls.js';
 import { PHYSICS } from '../../config/physics.js';
 import { STARBURST } from '../../config/rules.js';
-import { rebind, keyName, saveKeys } from '../game/keymap.js';
+import { rebind, keyName, saveKeys, p1Only } from '../game/keymap.js';
 import { starburstThreshold } from '../game/scoring.js';
 
 const $ = (id) => document.getElementById(id);
@@ -12,29 +12,32 @@ const STORE = 'hyperdrive.options.v1';
 
 const HINTS = {
   onePlayer: 'You drive Red robot 1. A bot drives your teammate; two bots play Blue. You are also the Red Human Player.',
-  versus: 'Player 1 drives Red, Player 2 drives Blue (Player 2 keys on the Button Mapping page). Each has a bot teammate.',
+  versus: 'Player 1 drives Red, Player 2 drives Blue (2-player keys: Player 1 on the left half of the keyboard, Player 2 on the right half; see the Keys button). Each has a bot teammate.',
   coop: 'Player 1 and Player 2 both drive Red robots against two Blue bots.',
   solo: 'Just you on the field, no other robots: good for practising.',
   bots: 'Four bots play a full match while you watch (press C to change camera).',
   arcade: 'Arcade: the robot never slips or tips, it goes exactly where the wheels say.',
   realistic: 'Realistic: four wheels with grip and motor force. Robots can push each other, slide and tip on the Space Station.',
+  on: 'Test mode: the Settings panel stays open DURING the match so you can try values live. Normal matches only show Settings before and after.',
+  off: 'Normal match: Settings are only available on this screen and after the match, never during it.',
   easy: 'Bots wander and grab a ring now and then. Good for a first try.',
   medium: 'Bots run CORE and Payload scoring but don\'t chase the end-game Balance.',
   hard: 'Bots play the real-match plan: one on Payload, one on CORE, early STARBURST, Star Poles, double Balance at the end.',
 };
 
 export function loadOptions() {
-  const o = { setup: 'onePlayer', mode: 'arcade', difficulty: 'medium' };
+  const o = { setup: 'onePlayer', mode: 'arcade', difficulty: 'medium', testMode: 'off' };
   try { Object.assign(o, JSON.parse(localStorage.getItem(STORE) || '{}')); } catch { /* defaults */ }
   return o;
 }
 function saveOptions(o) { try { localStorage.setItem(STORE, JSON.stringify(o)); } catch { /* ignore */ } }
 
-const OPT_GROUPS = [['opt-setup', 'setup'], ['opt-mode', 'mode'], ['opt-difficulty', 'difficulty']];
+const OPT_GROUPS = [['opt-setup', 'setup'], ['opt-mode', 'mode'], ['opt-difficulty', 'difficulty'], ['opt-test', 'testMode']];
 
 export class Menus {
-  constructor({ keys, input, defaults, onPlay, onAgain, onKeysChanged, onHome }) {
-    this.keys = keys; this.input = input; this.defaults = defaults;
+  constructor({ keysets, activeSet, input, onPlay, onAgain, onKeysChanged, onHome, onScreen }) {
+    this.onScreen = onScreen;
+    this.keysets = keysets; this.mapSet = activeSet; this.activeSet = activeSet; this.input = input;
     this.onKeysChanged = onKeysChanged;
     this.options = loadOptions();
     for (const [group, key] of OPT_GROUPS) {
@@ -48,8 +51,11 @@ export class Menus {
     $('tomenu').onclick = () => { this.showHome(); onHome?.(); };
     $('menu-btn').onclick = () => { this.showHome(); onHome?.(); };
     $('mapping').onclick = () => this.showMapping();
+    $('tut1').onclick = () => { location.hash = '#tutorial1'; location.reload(); };
+    $('tut2').onclick = () => { location.hash = '#tutorial2'; location.reload(); };
     $('map-back').onclick = () => { this.stopCapture(); this.showHome(); };
-    $('map-reset').onclick = () => { this.setKeys({ ...this.defaults }); $('map-msg').textContent = 'Keys reset to the defaults.'; };
+    $('map-reset').onclick = () => { this.setKeys({ ...KEYSETS[this.mapSet] }); $('map-msg').textContent = 'Keys reset to the defaults.'; };
+    for (const b of $('map-mode').querySelectorAll('button')) b.onclick = () => { this.stopCapture(); this.mapSet = b.dataset.v; $('map-msg').textContent = ''; this.renderMapping(); };
   }
 
   #showOptions(last) {
@@ -62,6 +68,8 @@ export class Menus {
   show(which) {
     for (const id of ['home', 'mappingscreen', 'over']) $(id).hidden = id !== which;
     this.input.enabled = which === null;
+    this.onScreen?.(which === null);   // true = the match is being played
+    $('end-btn').hidden = which !== null;   // End game is only shown while playing
   }
   showHome() { this.stopCapture(); this.show('home'); $('menu-btn').hidden = true; }
   showPlaying() { document.activeElement?.blur?.(); this.show(null); $('menu-btn').hidden = false; $('scorebar').hidden = false; $('speeds').hidden = false; }
@@ -69,7 +77,8 @@ export class Menus {
   showOver(match) {
     this.show('over');
     const { red, blue } = match.score;
-    $('over-title').textContent = red.total === blue.total ? "Time! It's a tie" : `Time! ${red.total > blue.total ? 'RED' : 'BLUE'} wins`;
+    const head = match.endedEarly ? 'Game ended' : 'Time';
+    $('over-title').textContent = red.total === blue.total ? `${head}! It's a tie` : `${head}! ${red.total > blue.total ? 'RED' : 'BLUE'} wins`;
     $('over-sub').textContent = `Red ${red.total}  -  Blue ${blue.total}`;
     const rows = [
       ['High Pole CORE', 'highPole'], ['Star Pole CORE', 'starPole'], ['Star Pole Golden CORE', 'goldenStarPole'],
@@ -85,10 +94,11 @@ export class Menus {
   }
 
   // ---------- Button Mapping ----------
+  get keys() { return this.keysets[this.mapSet]; }     // the key set being edited
   setKeys(next) {
     Object.assign(this.keys, next);
-    saveKeys(this.keys);
-    this.onKeysChanged(this.keys);
+    saveKeys(this.keys, undefined, this.mapSet);
+    this.onKeysChanged(this.mapSet);
     this.renderMapping();
   }
   showMapping() { this.show('mappingscreen'); $('map-msg').textContent = ''; this.renderMapping(); }
@@ -96,7 +106,9 @@ export class Menus {
 
   renderMapping() {
     const list = $('mapping-list'); list.innerHTML = '';
-    const cols = [['Player 1', [...PLAYER_ACTIONS, 'switchCamera']], ['Player 2', PLAYER_ACTIONS.map((a) => `p2_${a}`)]];
+    for (const b of $('map-mode').querySelectorAll('button')) b.classList.toggle('sel', b.dataset.v === this.mapSet);
+    const cols = [[this.mapSet === 'two' ? 'Player 1 (left half)' : 'Player 1', [...PLAYER_ACTIONS, 'switchCamera']]];
+    if (this.mapSet === 'two') cols.push(['Player 2 (right half)', PLAYER_ACTIONS.map((a) => `p2_${a}`)]);
     for (const [title, actions] of cols) {
       const col = document.createElement('div'); col.className = 'map-col';
       col.innerHTML = `<h3>${title}</h3>`;
@@ -116,7 +128,8 @@ export class Menus {
     btn.textContent = 'press a key...'; btn.classList.add('waiting');
     this.input.capture = (code) => {
       if (code === 'Escape') { this.stopCapture(); this.renderMapping(); return; }
-      const { keys, swappedWith } = rebind(this.keys, action, code);
+      // 1 player: only Player 1's keys can swap with each other (the hidden Player 2 keys are not part of it)
+      const { keys, swappedWith } = rebind(this.mapSet === 'one' ? p1Only(this.keys) : this.keys, action, code);
       this.stopCapture();
       this.setKeys(keys);
       $('map-msg').textContent = swappedWith
@@ -146,8 +159,25 @@ export class Menus {
           : `STARBURST ${s.coresScored}/${STARBURST.threshold}`;
       }
     }
-    const pips = $('starmap-pips');
-    if (!pips.childElementCount) for (const k of match.starMap) { const i = document.createElement('i'); i.className = k; i.title = k === 'gold' ? 'Golden CORE' : 'your Squad CORE'; pips.appendChild(i); }
+    // Pop-up: "STARBURST READY - press SPACE" while a person's Squad may press the button (a Payload is scored and it has enough CORE)
+    const ready = [];
+    if (t.state === 'running' && !match.tutorial) {
+      const seen = new Set();
+      for (const [n, r] of Object.entries(match.players)) {
+        const s = match.score[r.squad];
+        if (seen.has(r.squad) || match.starburst[r.squad].active || !s.payloadScored || s.coresScored < starburstThreshold(true)) continue;
+        seen.add(r.squad);
+        const key = document.body.classList.contains('touch') ? 'STARBURST' : keyName(this.keysets[this.activeSet][n === '2' ? 'p2_starburst' : 'starburst']);
+        const who = Object.keys(match.players).length > 1 ? `${r.squad.toUpperCase()} (Player ${n}): ` : '';
+        ready.push(`<div class="${r.squad}">${who}STARBURST is ready! Press <kbd>${key}</kbd> to unlock it</div>`);
+      }
+    }
+    const html = ready.join('');
+    if (this.lastReady !== html) { this.lastReady = html; $('sbready').innerHTML = html; }
+    for (const id of ['starmap-red', 'starmap-blue']) {   // the same order is drawn next to the timer for each Squad, in its own colour
+      const pips = $(id);
+      if (!pips.childElementCount) for (const k of match.starMap) { const i = document.createElement('i'); i.className = k; i.title = k === 'gold' ? 'Golden CORE' : 'your Squad CORE'; pips.appendChild(i); }
+    }
     const sp = $('speeds');
     const players = Object.entries(match.players);
     if (sp.childElementCount !== players.length) {

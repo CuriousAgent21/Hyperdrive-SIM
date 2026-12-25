@@ -78,16 +78,18 @@ npm run check        # 7 test suites, 107 checks, no browser, about 1 minute
 
 ## 7. Current state
 
-**Done:** Arcade and Realistic physics, arm and claw, Cargo Bay, bots with 3 difficulty levels, automatic fouls and scoring, split screen for 2 players, Golden CORE dispenser, loading screen, light arena with solid zones, team-coloured poles, tape lines through the High Poles, glass Space Stations with glowing red/blue outlines (green when balanced), STARBURST wall glow, vertical Star Map in the scoreboard, Keys button, starry background, lil-gui tuner.
+**Done:** Vault is a box (`#addVault`, `Elements.vaultRank`; only the bottom 2 Golden CORE are takeable, the rest drop), bots try a double Payload and dock from the nearer end, better stuck detection (`Bot.update`), STARBURST-ready pop-up (`#sbready`, `Menus.updateBar`), End game button + Cmd/Ctrl+Delete (`Match.endNow`, `src/main.js`), thin edge walls on both long edges of each Space Station (`edgeWallHeight` 0.07 m, `edgeWallThickness` 0.005 m PLACEHOLDER; stations moved from x 60.4 to 58.8 in so a ~1 cm gap is left next to the arena wall, where the Apex Pole is reached over the wall; ask him to measure the real ones), automatic Human Player and Payload for your own Squad, bots give way to you, extra clearance around ringed poles, truer G4.5 foul, easier Space Station balance (`balancedDeg` 3, `tiltPerKgM` 10, idle robots hold), touch controls, split-screen tutorial (Home page: "Tutorial: 1 player" / "2 players"; `src/ui/tutorial.js`), bots keep away from both Space Stations until LEVEL UP (`BOT.stationKeepOut` in `config/bots.js`, planner + steering), Arcade and Realistic physics, arm and claw, Cargo Bay, bots with 3 difficulty levels, automatic fouls and scoring, split screen for 2 players, Golden CORE dispenser, loading screen, light arena with solid zones, team-coloured poles, tape lines through the High Poles, glass Space Stations with glowing red/blue outlines (green when balanced), STARBURST wall glow, vertical Star Map in the scoreboard, Keys button, starry background, lil-gui tuner.
 
 **Stages 5 and later are paused** (Blockly assembly, autonomous, shop and so on). Stage 9 is the damage system.
 
 ## 8. To do, in order
 
+(The tutorial in item 4 and the bot keep-out are finished. Fair mode, a shorter match, is still not built.)
+
 1. **Get the site live on Netlify and confirm it loads on his phone.** An earlier test inside the Claude artifact page failed (cause unknown; the same build runs fine locally, so the artifact host's security rules blocking Rapier's WebAssembly are the main suspect). Netlify should not have this problem. If anything fails on Netlify, check the browser console for WebAssembly errors first.
 2. **Run `npm run check`** and fix any failures from the recent arena, pole, Star Map and model changes.
-3. **Touchscreen controls for phones and iPads** (requested, not built): on-screen drive joystick, arm up/down, claw toggle, STARBURST, speed, Cargo and Human Player buttons. They must feed the existing input system in `src/game/input.js` and `keymap.js`, not duplicate game logic. Show only on touch devices.
-4. **Split-screen tutorial** (requested, not built):
+3. **Touchscreen controls: DONE** (`src/ui/touch.js`, `Input.press/release` in `src/game/input.js`). Stick + ARM/CLAW/CARGO/CORE/PAYLOAD/STARBURST/SPEED/CAM buttons, Player 1 only, shown on touch devices or with `?touch` in the address, hidden in the tutorial. Tested only with a headless browser, NOT on a real phone: ask him how it feels (button sizes and places are guesses).
+4. **Tutorial: DONE, polish only.** Built to this spec (kept for reference; ask him for changes):
    - Left half explains Player 1, right half explains Player 2.
    - Zoomed-in view of the robot.
    - Shows what each button does, and makes each player press each button before it moves on.
@@ -116,3 +118,6 @@ npm run check        # 7 test suites, 107 checks, no browser, about 1 minute
 - Many laptop keyboards read only 3-4 keys at once, which matters for two people on one keyboard.
 - Bot difficulty is saved in `localStorage` (`loadOptions` in `src/ui/menus.js`).
 - `Edit` tools fail on mismatched text easily in `src/main.js`; edit in small chunks using the exact current text.
+
+## Keys / Settings (latest)
+- `config/controls.js` has KEYS (1P) and KEYS_2P; `src/game/keymap.js` load/save take a set ('one'/'two', separate localStorage keys). main.js picks the set from the number of human players. `src/ui/settings.js` = Settings panel (`settingsAccess(playing, testMode)` hides it during normal matches). Options now include `testMode` ('on'/'off').

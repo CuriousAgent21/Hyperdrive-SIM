@@ -27,6 +27,18 @@ Built with three.js (drawing) + Rapier (physics) + Vite.
 - *Medium*: bots run CORE and Payload scoring like Hard, but don't chase the end-game Balance.
 - *Hard*: the real-match plan your team used - one robot on the Payload while the other scores CORE, early STARBURST, Star Poles, then a double Balance in the last 30 s. Fastest driving.
 
+## Tutorial
+
+On the Home page, press **Tutorial: 1 player** or **Tutorial: 2 players (split screen)**. Each player gets a card (Player 1 on the left, Player 2 on the right) that shows one control at a time with its key, using a closer camera on the robot. A step is finished only after you really press or hold the key; every step has Skip. After the controls there are two challenges (pick up a CORE, score a CORE) and a "How to win a match" page. The clock is frozen and the STARBURST button does nothing in the tutorial. Code: `src/ui/tutorial.js`; camera `CAMERA.tutorial` in `config/camera.js`.
+
+## Phones and iPads
+
+**STARBURST pop-up:** when your Squad has scored a Payload and has enough CORE (4), a glowing box under the scoreboard says "STARBURST is ready! Press Space to unlock it" (it shows your own key, or STARBURST on touch screens). It goes away when you press the button. Not shown in the tutorial or for bot-only Squads.
+
+**End game:** the End game button (top right, next to Menu) or Cmd + Delete (Ctrl + Backspace on Windows) ends the match right now and shows the result. It asks first; pressing the shortcut again counts as Yes, Esc as No. Not shown in the tutorial.
+
+On a touch screen the game shows on-screen controls (add `?touch` to the address to see them on a laptop): a round stick on the left to drive and turn, ARM up/down, CLAW, CARGO, CORE, PAYLOAD, STARBURST, SPEED -/+ and CAM. They press the same actions as the keys (`src/ui/touch.js`). Player 1 only; two-player matches need keyboards.
+
 ## Keys (change them on the Button Mapping page)
 
 | Action | Player 1 | Player 2 |
@@ -45,6 +57,8 @@ Tab hides the info panel. "Menu" pauses the match.
 
 **Cameras (C):** one player: driver station, then behind your robot, then the whole field, then a free orbit (mouse). Two players: the game starts in **split screen**, with the left half following Player 1 and the right half following Player 2. Press C for the whole field or the orbit view.
 
+**Bots stay away from the Space Stations** until LEVEL UP (last 30 s), so they don't climb them or get stuck under the ramps. `stationKeepOut` in `config/bots.js` is the extra gap in metres; 0 turns it off.
+
 **Bots** have a glowing outline in their Squad colour (red or blue). Robots driven by people have none.
 
 **Playing two people on one keyboard:** many laptop keyboards can only read about 3-4 keys at once. If one robot stops answering while the other player is holding keys, move Player 2's keys further away on the Button Mapping page, or plug in a second USB keyboard.
@@ -54,8 +68,8 @@ Tab hides the info panel. "Menu" pauses the match.
 - **Pick up a ring.** Hold Arrow Down to lower the arm, drive so the ring is between the open fingers, then tap E.
 - **Score on a pole.** Raise the arm to about 45-50 degrees, drive until the ring is over the pole, tap E, then back away. The ring slides down the pole by real physics because it has a real hole. If you let go a bit off-centre, it lands on top of the pole and does not count.
 - **Payload.** Press F (Human Player). If your robot is in your Source Zone, the Payload goes straight into its Cargo Bay, the tray on the back of the robot. Otherwise it is put on the Source Zone floor; back into it and press G to load. Inside your Drop Zone, press G: the tray tips backwards and the Payload slides out by physics, landing about 30 cm behind the robot's middle, so reverse into the corner first. If it touches the floor anywhere else, it goes back to the Human Player.
-- **Golden CORE.** After STARBURST, lower the arm to about pick height and take the Golden CORE off the *bottom* of the Vault stack - it's a dispenser, so the rest of the stack slides down to fill the gap, same as the real Vault. On any other stack (a pole), only the top ring can be taken. Before STARBURST the Vault is locked, and the game tells you so if you try.
-- **STARBURST.** It turns on by itself at 10 scored CORE. With a Payload scored, you can press Space at 4 CORE. Pressing it too early is a Major foul (your house rule). STARBURST opens your Vault: its 6 Golden CORE stand as a stack you can take from.
+- **Golden CORE.** After STARBURST, lower the arm to about pick height and the Golden CORE stand in a glass box (the Vault tube) with an opening at the bottom, facing along the field and away from the wall. Only the bottom TWO can be taken, through the opening. Each time one is taken, the rest drop straight down, so there are always two to reach. The box is solid, so nothing falls out in a pile when a robot's arm moves. On any other stack (a pole), only the top ring can be taken. Before STARBURST the Vault is locked, and the game tells you so if you try.
+- **STARBURST.** It turns on by itself at 10 scored CORE. With a Payload scored, you can press Space at 4 CORE. Pressing it too early is a Major foul (your house rule). STARBURST opens the door in your Vault's opening: its 6 Golden CORE stand in a stack in the box, and the bottom two can be reached.
 - **Star Map.** Shown at the top, bottom to top. A Star Pole built in exactly that order = Star Bonus (7 + 5 + 7 + 10 = 29).
 - **LEVEL UP (last 30 s).** Drive up a ramp onto your own Space Station: Engage 3, Dock 8, Balance 15, per robot. The platform tips toward the heavier end; stand near the middle (or put two robots at both ends) to Balance.
 
@@ -75,7 +89,7 @@ Each foul gives points to the other Squad: Minor 3, Major 15. The exact rule the
 - **Ramps.** The ramps are about 33 degrees (measured from your arena STL). To let the robot get over the top edge, its collision shape has round skid bars front and back. In Realistic mode the chassis collision shape starts 28 mm above the floor (your CAD says about 21 mm); that is still lower than a CORE (30 mm).
 - **Apex Poles.** These are modelled as straight poles at the wall end of the station. The real ones lean about 12 degrees.
 - **Human Player.** The Human Player puts CORE on 6 spots in the Source Zone, kept away from the very corner.
-- **Bots** (Stage 3) are rule-based, not clever. They plan routes around poles, Vaults, Space Stations and the other Squad's rings and poles. They fetch rings and put them on poles (Star Map order on Star Poles, otherwise a High Pole, otherwise the Drop Zone). In bot-only Squads they take their Payload to the Drop Zone, their Human Player presses STARBURST as soon as it is allowed, and they then build the Star Map with Golden CORE. In LEVEL UP they drive onto the Space Station and shuffle until it Balances. A bot on your team does not fetch its Payload by itself: you are its Human Player, so press F while it is in your Source Zone. In a test of three matches the bots scored 7-12 CORE per Squad (before this version: 4-8).
+- **Bots** (Stage 3) are rule-based, not clever. They plan routes around poles, Vaults, Space Stations and the other Squad's rings and poles. They fetch rings and put them on poles (Star Map order on Star Poles, otherwise a High Pole, otherwise the Drop Zone). In bot-only Squads they take their Payload to the Drop Zone, their Human Player presses STARBURST as soon as it is allowed, and they then build the Star Map with Golden CORE. Both robots of a bot Squad try for the double Payload (the +10 Payload Bonus): robot 2 sets off as soon as robot 1 has its Payload out of the Source Zone, and the two land their Payloads in different spots of the Drop Zone so both fit inside. A bot that is wedged against another robot (trying to drive but moving under 5 cm in 1.5 s) backs off and goes round. In LEVEL UP each bot goes to the nearer end of its Space Station (the two use opposite ends), tries the other end if it has not lined up after 20 s, and docks again if it slides off. The first docked bot shuffles until it Balances. In your own Squad the Human Player is automatic too: CORE appear in your Source Zone when it runs low, your teammate bot fetches its own Payload, and your robot's Payload loads by itself after it waits still for 1.5 s inside the Source Zone (`autoPayloadForPlayers` in `config/bots.js`). R and F still work. Pressing STARBURST stays your job. Bots slow down within 1 m of your robot, step aside if they sit next to you for 2 s (`giveWayAfter`), and keep 8 cm extra away from poles that already hold rings (`poleExtraClearance`). Fouls G4.5 now only blames a robot that touched the ring in the last 0.9 s. In a test of three matches the bots scored 7-12 CORE per Squad (before this version: 4-8).
 - **Cargo Bay.** It is my design, because it is not in your robot CAD: a 95 mm tray on top at the back.
 - **Vault Zone.** Its size is not in the manual; I used a 14 in circle (PLACEHOLDER).
 - **Payload.** 3 in cube, 200 g (PLACEHOLDER: your team builds it).
@@ -88,6 +102,11 @@ Each foul gives points to the other Squad: Minor 3, Major 15. The exact rule the
 | arm.speedDegPerSec | 60 | 180 | you asked for faster servos, to keep up with driving |
 | claw.speedDegPerSec | 90 | 300 | same |
 | claw.grabRadius / grabHeightTol | 0.04 / 0.03 m | 0.055 / 0.04 m | easier to grab |
+| spaceStation.balancedDeg (config/field.js) | 3 | 2 | the platform counted as level only inside +-2 deg, which a 1 cm slip broke |
+| spaceStation.tiltPerKgM (config/field.js) | 10 | 25 | tipped too easily; a parked robot crept downhill. Idle robots on a station now also hold their place |
+| spaceStation.edgeWallHeight / edgeWallThickness (config/field.js) | 0.07 m / 0.005 m | none (new) | thin small walls on both long edges; a robot reaches its arm over the arena-side wall to the Apex Pole. Measure yours. 4 cm was tried: the 55 mm wheel rolled over it |
+| positions.spaceStation x (config/field.js) | +-58.8 in | +-60.4 in | the STL value put the platform 1.1 in inside the arena wall. Now there is about a 1 cm gap, where the Apex Pole comes out of the wall |
+| vault.wallThickness / windowDeg / windowRings (config/field.js) | 3.5 mm / 70 deg / 2 | none (new) | the Vault box: tube wall, half-width of the opening in degrees, and how many CORE tall the opening is (only these can be taken). Measure the real one |
 | claw.grabDeg / holdDeg / releaseDeg | 14 / 18 / 10 | -1 / 1 / -4 | your CAD shows the fingers touch a 95 mm CORE at 0 degrees; the fingers are now solid |
 | core.friction | 0.6 | 0.6 (via 0.5) | PLA on foam; pushed back up a bit after it was lowered too far once, which made stacked rings jam instead of settling flush |
 | core.linearDamping | 1.5 | 4.0 (via 3.0) | pushed rings slid too far - still true after the first bump, so raised again |
@@ -128,3 +147,16 @@ Each foul gives points to the other Squad: Minor 3, Major 15. The exact rule the
 - **Loading screen.** A space-themed screen (stars, a glowing wireframe cube, a progress bar and a status line) shows while the arena model, robot model and physics world load, so the page doesn't sit blank. It's a generic animation, not a picture of your real robot.
 - **Arena colours.** `Field_Assembly_Final.stl` has no colour in it, so `arena.glb` was flat grey. `scripts/paintArena.mjs` paints it by a simple rule: the floor is a dark tile colour (with a slight per-tile variation so it doesn't look like one slab, and a soft red/blue tint inside each Squad's Drop Zone and Source Zone), walls are a tan/wood colour, and poles and the tall corner posts are a brushed-metal colour (found by matching their measured x/z position from `config/field.js`, not by any colour that was really there). **This is a guess at a good-looking arena, not real colour data** - tell me if you want it different and I'll change the rules and re-run the script.
 - **Background and lighting.** The sky is now a dark navy-to-black gradient with a field of small stars around the arena (`src/game/starfield.js`), instead of one flat grey colour. Two soft point lights in each Squad's colour sit over its side of the field, like stage lighting, on top of the existing sun and sky light.
+
+## Keys: 1 player and 2 players
+- **1-player keys** are unchanged (W A S D, arrows for arm and speed, Space = STARBURST, E claw...).
+- **2-player keys** (`KEYS_2P` in `config/controls.js`): Player 1 uses only the LEFT half (W A S D move, Q/E arm, F claw, G cargo, Z/X speed, V STARBURST, R/T Human Player, C camera). Player 2 uses only the RIGHT half (I J K L move, U/O arm, H claw, M cargo, , / . speed, N STARBURST, Y/P Human Player).
+- The **Keys** panel has a 1 player / 2 players switch; the **Button Mapping** page edits either set (saved separately in the browser).
+
+## Settings panel and Test mode
+- **Settings** (sliders for speed, arm, claw, grip, ring friction, bot speed...) is available on the Home and Match over screens. It is NOT shown during a normal match.
+- Turn **Test mode: On** on the Home screen and the Settings panel stays open during the match (a TEST MODE badge is shown), so you can try values live.
+- Values are saved in the browser and re-applied at start; "Reset to defaults" clears them. "All values..." opens every number in `config/physics.js` and `config/bots.js`. To keep a value for good, put it in the config file.
+
+## Offline (no internet)
+`npm run build` also writes `dist/precache.json`, and `public/sw.js` (a service worker) saves all game files in the browser **only when the person presses the Home screen's "Save for offline" button** (it can be pressed again to remove the copy). After that it runs with no internet. Works on the Netlify link or any https/localhost address of the built game (not `npm run dev`). Each new build downloads a fresh copy on the next online visit.

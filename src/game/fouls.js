@@ -141,9 +141,14 @@ export class Fouls {
         moved.dist = 0;
       }
       if (scoredBefore.has(g) && !scoredNow.has(g)) {
+        // Only blame a robot that is touching the CORE right now (or was under a second ago). The old 1.5 s window blamed
+        // a robot that had merely brushed it a while before.
         const t = recentTouch.get(g);
-        const culprit = t && t.robot.squad !== g.squad && time - t.time < 1.5 ? t.robot : null;
-        if (culprit) this.call(culprit.squad, 'G4.5', culprit.name);
+        const culprit = t && t.robot.squad !== g.squad && time - t.time < 0.9 ? t.robot : null;   // a CORE stops counting 0.5 s after it leaves, so allow a bit more than that
+        if (culprit) {
+          const p = g.body.translation();
+          this.call(culprit.squad, 'G4.5', culprit.name, `a scored ${g.squad} CORE at (${p.x.toFixed(2)}, ${p.z.toFixed(2)}) was knocked off by your robot`);
+        }
       }
     }
     for (const sq of ['red', 'blue']) {

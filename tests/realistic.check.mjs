@@ -61,6 +61,22 @@ for (const mode of ['realistic', 'arcade']) {
   for (let k = 0; k < 60 && !on; k++) { step(0.1); const z = r.body.translation().z; if (st.supported(r) && z > -0.08) on = true; }
   cmds[0] = [0, 0]; step(1.5);
   check(`${mode}: drives up the ramp onto the Space Station at 50 % speed`, st.supported(r), `z ${r.body.translation().z.toFixed(2)}, base ${r.baseHeight().toFixed(3)}`);
+  const z1 = r.body.translation().z; step(4);
+  check(`${mode}: a robot left alone on the Space Station stays put (does not creep downhill)`, Math.abs(r.body.translation().z - z1) < 0.01, `moved ${((r.body.translation().z - z1) * 100).toFixed(1)} cm in 4 s`);
+}
+for (const mode of ['realistic', 'arcade']) {
+  // the small walls along the long edges: a robot driving sideways at the edge must stay on the platform
+  for (const dir of [1, -1]) {
+    const { el, robots: [r], cmds, step } = await setup(1, mode);
+    const st = el.stations.red;
+    const a = dir * Math.PI / 4;
+    r.body.setTranslation({ x: st.cx, y: r.centreY + 0.234 + 0.015, z: st.cz }, true);
+    r.body.setRotation({ x: 0, y: Math.sin(a), z: 0, w: Math.cos(a) }, true);
+    step(0.5);
+    r.setSpeedScale(100); cmds[0] = [1, 1]; step(4);
+    const dx = Math.abs(r.body.translation().x - st.cx);
+    check(`${mode}: edge wall stops a robot driving off the side (direction ${dir > 0 ? 1 : 2})`, dx < st.S.platformX / 2 && st.supported(r), `off-centre ${(dx * 100).toFixed(1)} cm, platform half-width ${(st.S.platformX * 50).toFixed(1)} cm, base ${r.baseHeight().toFixed(3)}`);
+  }
 }
 
 console.log(failures === 0 ? '\nAll realistic-physics checks passed.' : `\n${failures} realistic-physics check(s) FAILED.`);

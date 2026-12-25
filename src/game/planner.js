@@ -3,6 +3,7 @@
 // walls are blocked (made bigger by the robot's size), searched with A* ("shortest path around things").
 
 import { FIELD } from '../../config/field.js';
+import { BOT } from '../../config/bots.js';
 import { INNER, stationRects } from './geometry.js';
 
 const CELL = 0.05;
@@ -38,8 +39,26 @@ export class Planner {
   }
 
   // Returns a list of {x, z} waypoints from (sx,sz) to (tx,tz), or null. `free` = obstacles to ignore (target pole).
-  route(sx, sz, tx, tz, { robots = [], ignorePole = null, avoidRings = [], squad = null } = {}) {
+  route(sx, sz, tx, tz, { robots = [], ignorePole = null, avoidRings = [], squad = null, stationKeepOut = 0, ringedPoles = null } = {}) {
     const grid = this.static.slice();
+    if (ringedPoles && ringedPoles.size) {      // poles that already hold rings: leave extra room so a passing bot cannot knock a ring off
+      for (const b of this.poleBlocks) {
+        if (!ringedPoles.has(b.pole) || b.pole === ignorePole) continue;
+        const r = FIELD.highPole.baseDiameter / 2 + this.R + BOT.poleExtraClearance;
+        for (let i = toCell(b.x - r); i <= toCell(b.x + r); i++) for (let j = toCell(b.z - r); j <= toCell(b.z + r); j++) {
+          if (Math.hypot(toWorld(i) - b.x, toWorld(j) - b.z) <= r && !grid[i * N + j]) grid[i * N + j] = 6;
+        }
+      }
+    }
+    if (stationKeepOut > 0) {                 // before LEVEL UP: stay a bit away from both Space Stations
+      for (const sq of ['red', 'blue']) {
+        const r = stationRects(sq).whole, m = this.R + stationKeepOut;
+        if (tx > r.x0 - m && tx < r.x1 + m && tz > r.z0 - m && tz < r.z1 + m) continue;   // the goal itself is in there (e.g. the Drop Zone): don't block it
+        for (let i = toCell(r.x0 - m); i <= toCell(r.x1 + m); i++) for (let j = toCell(r.z0 - m); j <= toCell(r.z1 + m); j++) {
+          if (!grid[i * N + j]) grid[i * N + j] = 5;
+        }
+      }
+    }
     if (squad) {                              // keep well clear of the other Squad's poles (knocking their rings off is a Major foul)
       for (const b of this.poleBlocks) {
         if (b.pole.squad === squad) continue;

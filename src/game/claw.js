@@ -52,18 +52,16 @@ export class Claw {
       const flat = Math.hypot(p.x - gp.x, p.z - gp.z);
       const d = Math.hypot(flat, p.y - gp.y);              // 3D distance, so the right ring of a stack is chosen
       if (flat > claw.grabRadius || Math.abs(p.y - gp.y) > claw.grabHeightTol || d >= bestD) continue;
-      // In a stack on a pole, only the TOP ring can be taken. The Vault is different: it's a dispenser,
-      // so only the BOTTOM Golden CORE can be taken, and the rest of the stack slides down to fill the
-      // gap (ordinary physics does that on its own once the bottom one is removed).
-      const v = r.kind === 'gold' ? this.elements.vaults[r.squad] : null;
-      const inVaultColumn = v && Math.hypot(p.x - v.x, p.z - v.z) < 0.03;
-      const covered = this.elements.rings.some((o) => {
-        if (o === r || o.state !== 'floor') return false;
-        const op = o.body.translation();
-        if (Math.hypot(op.x - p.x, op.z - p.z) >= 0.03) return false;
-        return inVaultColumn ? (p.y - op.y > 0.02 && p.y - op.y < 0.045)   // something BELOW r blocks it
-                              : (op.y - p.y > 0.02 && op.y - p.y < 0.045); // something ABOVE r blocks it
-      });
+      // In a stack on a pole, only the TOP ring can be taken. The Vault is different: the Golden CORE stand in a glass
+      // tube with an opening at the bottom, so only the bottom TWO can be taken. Each time one is taken, the others drop.
+      const rank = this.elements.vaultRank(r);
+      const covered = rank >= 0 ? rank >= FIELD.vault.windowRings
+        : this.elements.rings.some((o) => {
+          if (o === r || o.state !== 'floor') return false;
+          const op = o.body.translation();
+          if (Math.hypot(op.x - p.x, op.z - p.z) >= 0.03) return false;
+          return op.y - p.y > 0.02 && op.y - p.y < 0.045;                      // something ABOVE r blocks it
+        });
       if (covered) continue;
       const q = r.body.rotation();
       const tilt = Math.acos(Math.min(1, Math.abs(1 - 2 * (q.x * q.x + q.z * q.z)))) / (Math.PI / 180);
@@ -74,10 +72,12 @@ export class Claw {
   }
 
   #grab(ring) {
+    const vault = ring.kind === 'gold' ? this.elements.vaults[ring.squad] : null;
     ring.body.setEnabled(false);
     ring.state = 'held';
     ring.heldBy = this.robot;
     this.held = ring;
+    if (vault) for (const o of vault.rings) if (o.state === 'floor') o.body.wakeUp();   // the CORE above drop down at once
     this.events.push({ type: 'grab', ring });
   }
 

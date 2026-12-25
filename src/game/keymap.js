@@ -2,11 +2,14 @@
 // Your key choices: load, save, and change one key. No Three.js here, so it can be tested alone.
 // If you give an action a key that another action already uses, the two actions swap keys.
 
-import { KEYS } from '../../config/controls.js';
+import { KEYSETS } from '../../config/controls.js';
 
-const STORE = 'hyperdrive.keys.v1';
+// 'one' = 1-player keys (the old save name, so your saved keys are kept), 'two' = 2-player keys
+const STORES = { one: 'hyperdrive.keys.v1', two: 'hyperdrive.keys2p.v1' };
 
-export function loadKeys(storage = globalThis.localStorage) {
+export function loadKeys(storage = globalThis.localStorage, set = 'one') {
+  const KEYS = KEYSETS[set];
+  const STORE = STORES[set];
   const keys = { ...KEYS };
   try {
     const saved = JSON.parse(storage.getItem(STORE) || '{}');
@@ -16,9 +19,12 @@ export function loadKeys(storage = globalThis.localStorage) {
   return new Set(Object.values(keys)).size === Object.keys(keys).length ? keys : { ...KEYS };
 }
 
-export function saveKeys(keys, storage = globalThis.localStorage) {
-  try { storage.setItem(STORE, JSON.stringify(keys)); } catch { /* ignore */ }
+export function saveKeys(keys, storage = globalThis.localStorage, set = 'one') {
+  try { storage.setItem(STORES[set], JSON.stringify(keys)); } catch { /* ignore */ }
 }
+
+// A 1-player match only uses Player 1's keys (the hidden Player 2 keys must not steal a key from Player 1).
+export const p1Only = (keys) => Object.fromEntries(Object.entries(keys).filter(([a]) => !a.startsWith('p2_')));
 
 // Returns a new map plus the action that got swapped (or null).
 export function rebind(keys, action, code) {

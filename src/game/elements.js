@@ -161,32 +161,74 @@ export class Elements {
     const { RAPIER, world } = this;
     const v = FIELD.vault;
     const [x, z] = FIELD.positions.vault[squad];
-    const glass = new THREE.Mesh(
-      new THREE.CylinderGeometry(v.diameter / 2, v.diameter / 2, v.height - 0.012, 28, 1, true),
-      new THREE.MeshStandardMaterial({ color: 0xcfd8e6, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })
-    );
-    glass.position.set(x, (v.height - 0.012) / 2, z);
-    const lid = new THREE.Mesh(new THREE.CylinderGeometry(v.diameter / 2, v.diameter / 2, 0.012, 28),
-      new THREE.MeshStandardMaterial({ color, roughness: 0.5 }));
-    lid.position.set(x, v.height - 0.006, z);
-    this.group.add(glass, lid);
-    const collider = world.createCollider(RAPIER.ColliderDesc.cylinder(v.height / 2, v.diameter / 2).setTranslation(x, v.height / 2, z));
+    const H = v.height, R = v.diameter / 2 - v.wallThickness / 2;           // middle of the tube wall
+    const winTop = v.windowRings * C.thickness + 0.004;                      // the opening is this tall (2 CORE)
+    const half = v.windowDeg * Math.PI / 180;
+    // The opening faces straight along the field, away from the wall (like the Vault in your arena CAD: the fins either side of
+    // the opening are symmetric about the z axis). Angles here are measured like three.js does: x = sin(a), z = cos(a).
+    const phi = z > 0 ? Math.PI : 0;
+    const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+    // ---- how it looks: a glass tube, a coloured lid, and a coloured door that fills the opening until STARBURST ----
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0xcfd8e6, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(v.diameter / 2, v.diameter / 2, H - winTop - 0.012, 28, 1, true), glassMat);
+    upper.position.set(x, winTop + (H - winTop - 0.012) / 2, z);
+    const lower = new THREE.Mesh(new THREE.CylinderGeometry(v.diameter / 2, v.diameter / 2, winTop, 28, 1, true, phi + half, Math.PI * 2 - 2 * half), glassMat);
+    lower.position.set(x, winTop / 2, z);
+    const door = new THREE.Mesh(new THREE.CylinderGeometry(v.diameter / 2 + 0.001, v.diameter / 2 + 0.001, winTop, 16, 1, false, phi - half, 2 * half),
+      new THREE.MeshStandardMaterial({ color, roughness: 0.5, side: THREE.DoubleSide }));
+    door.position.set(x, winTop / 2, z);
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(v.diameter / 2, v.diameter / 2, 0.012, 28), new THREE.MeshStandardMaterial({ color, roughness: 0.5 }));
+    lid.position.set(x, H - 0.006, z);
+    this.group.add(upper, lower, door, lid);
+
+    // ---- what you can hit: the tube is a ring of thin blocks. Where the opening is, only the part above it is solid
+    // until STARBURST (then the door blocks go away). Only the bottom CORE can slip out of the opening. ----
+    const n = 20, halfTan = (Math.PI * R / n) * 1.1;
+    const block = (a, y0, y1) => {
+      const hy = (y1 - y0) / 2, psi = a - Math.PI / 2;
+      return world.createCollider(RAPIER.ColliderDesc.cuboid(v.wallThickness / 2, hy, halfTan)
+        .setTranslation(x + Math.sin(a) * R, y0 + hy, z + Math.cos(a) * R)
+        .setRotation({ x: 0, y: Math.sin(psi / 2), z: 0, w: Math.cos(psi / 2) }).setFriction(0.3));
+    };
+    const doors = [];
+    for (let k = 0; k < n; k++) {
+      const a = ((k + 0.5) / n) * Math.PI * 2;
+      if (Math.abs(wrap(a - phi)) < half) { block(a, winTop, H); doors.push(block(a, 0, winTop)); }
+      else block(a, 0, H);
+    }
+    world.createCollider(RAPIER.ColliderDesc.cylinder(0.006, v.diameter / 2).setTranslation(x, H - 0.006, z));   // lid
+
     const rings = [];
     for (let i = 0; i < CORE_COUNTS.golden; i++) {
       rings.push(this.spawnRing('gold', squad, x, C.thickness * (i + 0.5) + 0.001, z, 0, false));
     }
-    this.vaults[squad] = { x, z, glass, lid, collider, rings, open: false };
+    this.vaults[squad] = { x, z, door, doors, lid, rings, open: false, windowDir: { x: Math.sin(phi), z: Math.cos(phi) }, winTop };
   }
 
-  // STARBURST: the Vault opens and its 6 Golden CORE stand as a stack the robots can take from.
+  // STARBURST: the door in the Vault's opening goes away and the 6 Golden CORE (stacked inside the glass tube) can be reached:
+  // only the bottom two, through the opening. When one is taken, the rest drop down by themselves.
   openVault(squad) {
     const v = this.vaults[squad];
     if (v.open) return;
     v.open = true;
-    this.world.removeCollider(v.collider, false);
-    v.glass.visible = false;
-    v.lid.visible = false;
+    for (const c of v.doors) this.world.removeCollider(c, false);
+    v.door.visible = false;
     for (const r of v.rings) { r.body.setEnabled(true); r.state = 'floor'; r.body.wakeUp(); }
+  }
+
+  // Where a Golden CORE is in its Vault tube: how many CORE are below it (0 = the bottom one), or -1 if it is not in the tube.
+  vaultRank(ring) {
+    if (ring.kind !== 'gold') return -1;
+    const v = this.vaults[ring.squad], p = ring.body.translation();
+    if (!v || Math.hypot(p.x - v.x, p.z - v.z) > 0.03) return -1;
+    let below = 0;
+    for (const o of v.rings) {
+      if (o === ring || o.state !== 'floor') continue;
+      const op = o.body.translation();
+      if (Math.hypot(op.x - v.x, op.z - v.z) < 0.03 && op.y < p.y - 0.02) below++;
+    }
+    return below;
   }
 
   // ---------- Payloads ----------
@@ -327,6 +369,19 @@ export class SpaceStation {
     this.platform = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(this.cx, this.pivotY, this.cz));
     world.createCollider(RAPIER.ColliderDesc.cuboid(S.platformX / 2, t / 2, S.platformZ / 2).setFriction(1.0), this.platform);
 
+    // Thin small walls along the two long edges, so a robot that slides sideways stays on. They are part of the
+    // platform body, so they tip with it. The ends (z) stay open: that is where the ramps are. On the arena-wall
+    // side there is a gap of about 1 cm and the Apex Pole comes out of the arena wall into it: a robot on the
+    // station reaches its arm over this wall to put a CORE on the pole.
+    const wh = S.edgeWallHeight, wt = S.edgeWallThickness;
+    for (const sx of [-1, 1]) {
+      const wx = sx * (S.platformX / 2 - wt / 2), wy = t / 2 + wh / 2;
+      world.createCollider(RAPIER.ColliderDesc.cuboid(wt / 2, wh / 2, S.platformZ / 2).setTranslation(wx, wy, 0).setFriction(0.3), this.platform);
+      const wall = glowFrame(wt, wh, S.platformZ, this.core, this.halo, { glass, bar: 0.004 });
+      wall.position.set(wx, wy, 0);
+      this.platformMesh.add(wall);
+    }
+
     // centre support (looks only): a glass block
     const post = new THREE.Mesh(new THREE.BoxGeometry(S.platformX * 0.9, this.pivotY - t / 2, 0.06), glass);
     post.position.set(this.cx, (this.pivotY - t / 2) / 2, this.cz);
@@ -360,6 +415,18 @@ export class SpaceStation {
       if (!this.supported(r)) continue;
       loaded = true;
       moment += r.mass * (r.body.translation().z - this.cz);
+    }
+    // A robot that is on the platform and not being driven holds its place along the platform (like motors braking with
+    // wheels locked). Without this it crept downhill, which made the platform tip more, so it was very hard to balance.
+    for (const r of robots) {
+      const mine = r.stationHold && r.stationHold.st === this;
+      if (!this.supported(r) || Math.abs(r.cmd?.left ?? 0) + Math.abs(r.cmd?.right ?? 0) > 0.05) { if (mine) r.stationHold = null; continue; }
+      const p = r.body.translation();
+      // (if something moves the robot more than 4 cm, e.g. another robot pushes it, it just holds its new place)
+      if (!mine || Math.abs(p.z - r.stationHold.z) > 0.04) { r.stationHold = { st: this, z: p.z }; continue; }
+      r.body.setTranslation({ x: p.x, y: p.y, z: r.stationHold.z }, true);
+      const v = r.body.linvel();
+      r.body.setLinvel({ x: v.x, y: v.y, z: 0 }, true);
     }
     const S = this.S;
     this.loaded = loaded;

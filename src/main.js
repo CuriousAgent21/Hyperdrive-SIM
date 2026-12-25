@@ -3,10 +3,12 @@
 
 import * as THREE from 'three';
 import { PHYSICS } from '../config/physics.js';
-import { KEYS, actionFor } from '../config/controls.js';
+import { KEYSETS, actionFor } from '../config/controls.js';
 import { loadKeys } from './game/keymap.js';
+import { applySavedSettings, startSettings, settingsAccess } from './ui/settings.js';
 import { createWorld, FixedClock } from './game/world.js';
 import { buildField } from './game/fieldBuild.js';
+import { CAMERA } from '../config/camera.js';
 import { Cameras } from './game/cameras.js';
 import { Input } from './game/input.js';
 import { loadModel } from './game/modelLoader.js';
@@ -16,6 +18,9 @@ import { makeSpaceBackground, makeStarfield } from './game/starfield.js';
 import { Hud } from './ui/hud.js';
 import { Menus, loadOptions } from './ui/menus.js';
 import { startTuner } from './ui/tuner.js';
+import { Tutorial } from './ui/tutorial.js';
+import { TouchControls, wantsTouch } from './ui/touch.js';
+import { startOffline } from './ui/offline.js';
 
 const PRESS_ACTIONS = ['clawToggle', 'starburst', 'speedDown', 'speedUp', 'cargo', 'hpCore', 'hpPayload'];
 
@@ -40,7 +45,10 @@ function makeLoader() {
 
 async function main() {
   const options = loadOptions();
-  const autoPlay = location.hash === '#play';
+  // #tutorial1 / #tutorial2 start the tutorial (one robot, or two with split screen); the saved Home page choices are left alone.
+  const tut = location.hash === '#tutorial1' ? 1 : location.hash === '#tutorial2' ? 2 : 0;
+  if (tut) { options.setup = tut === 1 ? 'solo' : 'tutorial2'; options.mode = 'arcade'; }
+  const autoPlay = location.hash === '#play' || tut > 0;
   if (autoPlay) history.replaceState(null, '', location.pathname + location.search);
   const loader = makeLoader();
   loader.step('Booting up...', 0.05);
@@ -91,13 +99,20 @@ async function main() {
 
   loader.step('Pairing ESP Wi-Fi...', 0.1);
   setBotLevel(options.difficulty);
-  const keys = loadKeys();
-  const input = new Input(keys);
+  applySavedSettings();      // sliders from the Settings panel, saved last time
+  // Two key sets: 1 player (the usual keys) and 2 players (Player 1 left half, Player 2 right half). The match uses the one that fits.
+  const keysets = { one: loadKeys(undefined, 'one'), two: loadKeys(undefined, 'two') };
+  const input = new Input(keysets.one);   // switched to the right set just below, once we know how many people play
   input.enabled = false;
   const match = new Match({ scene, RAPIER, world, makeModel, mode: options.mode, setup: options.setup, input });
   const p1 = match.players[1];
+  const activeSet = Object.keys(match.players).length > 1 ? 'two' : 'one';
+  const keys = keysets[activeSet];
+  input.setKeymap(keys);
   const humans = [match.players[1], match.players[2]].filter(Boolean);
-  const cameras = new Cameras(renderer, humans, p1 ? p1.squad : 'red');
+  if (tut) match.tutorial = true;
+  const cameras = new Cameras(renderer, humans, p1 ? p1.squad : 'red', tut ? CAMERA.tutorial : CAMERA.chase);
+  if (tut === 1) { cameras.mode = 'chase'; cameras.resize(window.innerWidth, window.innerHeight); }   // one player: a close chase camera, no split
   if (cameras.split) { document.getElementById('split-labels').hidden = false; }
 
   for (const n of Object.keys(match.players).map(Number)) {
@@ -105,28 +120,65 @@ async function main() {
   }
   input.whenPressed('switchCamera', () => cameras.toggle());
 
-  const hud = new Hud({ robot: robotModel.status, arena: arenaModel.status, keys });
-  hud.showKeys(keys, Object.keys(match.players).map(Number));
+  const hud = new Hud({ robot: robotModel.status, arena: arenaModel.status, keysets, players: Object.keys(match.players).map(Number) });
+  const testMode = options.testMode === 'on' && !tut;
+  document.getElementById('testbadge').hidden = !testMode;
   const restart = (opts) => { location.hash = '#play'; location.reload(); void opts; };
   let paused = true;
   const menus = new Menus({
-    keys, input, defaults: KEYS,
+    keysets, activeSet, input,
     onPlay: (opts) => {
-      if (opts.setup !== options.setup || opts.mode !== options.mode || opts.difficulty !== options.difficulty || match.ended) return restart(opts);
+      if (tut || opts.setup !== options.setup || opts.mode !== options.mode || opts.difficulty !== options.difficulty || opts.testMode !== options.testMode || match.ended) return restart(opts);
       if (!match.started) match.start();
       paused = false;
       menus.showPlaying();
     },
     onAgain: () => restart(options),
     onHome: () => { paused = true; },
-    onKeysChanged: (k) => { input.setKeymap(k); hud.showKeys(k, Object.keys(match.players).map(Number)); },
+    onScreen: (playing) => settingsAccess(playing, testMode),
+    onKeysChanged: (set) => { if (set === activeSet) input.setKeymap(keysets[set]); hud.showKeys(); },
   });
+  // End game: the button, or Cmd/Ctrl + Delete (Backspace). It asks first, so a stray key press cannot end a match.
+  // While the question is open the match is paused; pressing the shortcut again counts as "yes", Escape as "no".
+  const confirmBox = document.getElementById('endconfirm');
+  const askEnd = () => {
+    if (tut || !match.started || match.ended || !confirmBox.hidden || !input.enabled) return;
+    confirmBox.hidden = false; paused = true; input.enabled = false;
+  };
+  const closeEnd = (end) => {
+    if (confirmBox.hidden) return;
+    confirmBox.hidden = true; paused = false; input.enabled = true; input.held.clear();
+    if (end) match.endNow();
+  };
+  document.getElementById('end-btn').onclick = (e) => { e.currentTarget.blur(); askEnd(); };
+  document.getElementById('end-yes').onclick = () => closeEnd(true);
+  document.getElementById('end-no').onclick = () => closeEnd(false);
+  window.addEventListener('keydown', (e) => {
+    if (!confirmBox.hidden && e.code === 'Escape') { e.preventDefault(); closeEnd(false); return; }
+    if ((e.metaKey || e.ctrlKey) && (e.code === 'Backspace' || e.code === 'Delete')) {
+      e.preventDefault();
+      if (confirmBox.hidden) askEnd(); else closeEnd(true);
+    }
+  });
+  startSettings();
+  startOffline();      // the Home screen's "Save for offline" button (nothing is saved unless it is pressed)
   if (location.search.includes('tune')) startTuner();
   if (location.search.includes('debug')) window.__hd = { match, cameras, input, keys, world, RAPIER }; // for testing only
 
   const clock = new FixedClock((dt) => match.step(dt), hz);
   loader.hide();
-  if (autoPlay) { match.start(); paused = false; menus.showPlaying(); } else menus.showHome();
+  const touch = wantsTouch() ? new TouchControls(input) : null;
+  if (touch) document.body.classList.add('touch');   // on-screen buttons on phones and iPads (or add ?touch to the address)
+  let tutorial = null;
+  if (autoPlay) {
+    match.start(); paused = false; menus.showPlaying();
+    if (tut) {
+      document.getElementById('scorebar').style.display = 'none';   // the tutorial has no score
+      document.body.classList.add('tutorial');
+      document.getElementById('keys-btn').hidden = true;   // the tutorial cards already show the keys
+      tutorial = new Tutorial({ input, keys, match, players: Object.keys(match.players).map(Number), onExit: () => { location.hash = ''; location.reload(); } });
+    }
+  } else menus.showHome();
 
   window.addEventListener('resize', () => {
     renderer.setSize(window.innerWidth, window.innerHeight);
@@ -141,6 +193,8 @@ async function main() {
     if (!paused || !match.started) clock.advance(dt);
     match.frame(paused && match.started ? 0 : dt);
     menus.updateBar(match);
+    if (tutorial) tutorial.update(dt);
+    if (touch) touch.show(input.enabled && !match.ended);
     menus.updateFeed(match);
     hud.update({ cameraMode: cameras.mode, match });
     if (match.ended && !overShown) { overShown = true; paused = true; menus.showOver(match); }

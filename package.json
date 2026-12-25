@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/make-precache.mjs",
     "preview": "vite preview",
-    "check": "node tests/drive.check.mjs && node tests/arm.check.mjs && node tests/controls.check.mjs && node tests/rings.check.mjs && node tests/rules.check.mjs && node tests/realistic.check.mjs && node tests/bots.check.mjs"
+    "check": "node tests/drive.check.mjs && node tests/arm.check.mjs && node tests/controls.check.mjs && node tests/rings.check.mjs && node tests/rules.check.mjs && node tests/vault.check.mjs && node tests/realistic.check.mjs && node tests/bots.check.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

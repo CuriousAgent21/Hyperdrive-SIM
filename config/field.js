@@ -25,13 +25,18 @@ export const FIELD = {
   spaceStation: {
     platformX: 24.0 * IN, platformZ: 27.6 * IN, platformTop: 0.234, platformThickness: 0.020,
     rampLength: 13.9 * IN, rampEndHeight: 0.001,   // ramp foot lies flat on the tiles
+    edgeWallHeight: 0.07,      // PLACEHOLDER m, the small walls along the two long edges so a robot cannot slide off sideways (measure yours). 0.04 was too low: the 55 mm wheel rolled over it
+    edgeWallThickness: 0.005,  // PLACEHOLDER m (5 mm, thin like the real one; was 0.012 and 0.025 earlier)
     maxTiltDeg: 6,        // PLACEHOLDER how far the platform can tip (not measured)
-    balancedDeg: 2,       // PLACEHOLDER within this angle the station counts as level (BALANCE)
-    tiltPerKgM: 25,       // PLACEHOLDER degrees of tip per (kg x m) of unbalanced weight, so it reacts quickly
+    balancedDeg: 3,       // PLACEHOLDER within this angle the station counts as level (BALANCE). Was 2: a robot had to sit within about 1.3 cm of the middle
+    tiltPerKgM: 10,       // PLACEHOLDER degrees of tip per (kg x m) of unbalanced weight. Was 25: 1 cm off-centre already tipped it 1.5 degrees
   },
   vaultZone: { radius: 14 * IN },   // PLACEHOLDER the manual names a Vault Zone but gives no size
   payload: { size: 3 * IN, mass: 0.2 }, // PLACEHOLDER your team builds this: 2-4 in cube, max 400 g
-  vault:    { diameter: 0.108, height: 0.205 },
+  vault:    { diameter: 0.108, height: 0.205,
+              wallThickness: 0.0035,    // PLACEHOLDER m, the tube wall (the inside is 3 mm wider than the 95 mm CORE all round, so the stack can drop)
+              windowDeg: 70,            // PLACEHOLDER half-width of the opening in the tube, in degrees (70 = a bit more than a CORE wide)
+              windowRings: 2 },         // the opening is as tall as this many CORE: only these (the bottom ones) can be taken
   core:     { outerDiameter: 0.095, innerDiameter: 0.055, thickness: 0.030, mass: 0.040 },
 
   // Which side each Squad starts on, and which corners hold its Drop and Source Zones.
@@ -69,8 +74,10 @@ export const FIELD = {
     // (that side also has the red Source Zone, Drop Zone and Vault - my reading, the manual does not say).
     // Each is a tilting platform with a ramp at both ends (ends point along z). Inches, z as in the game.
     spaceStation: {
-      red:  { x: -60.4, z: 0 },
-      blue: { x: +60.4, z: 0 },
+      // x was 60.4 (STL), which put the platform's outer edge 1.1 in INSIDE the arena wall. 58.8 leaves a gap of about 1 cm
+      // between the station and the arena wall, where the Apex Pole comes out of the wall (you described it: the robot reaches over).
+      red:  { x: -58.8, z: 0 },
+      blue: { x: +58.8, z: 0 },
     },
     // Apex Poles (2 per Squad) stand at the wall end of the Space Station, MEASURED from the STL: x +/- 71.4 in, z +/- 6.1 in.
     apexPoles: {
