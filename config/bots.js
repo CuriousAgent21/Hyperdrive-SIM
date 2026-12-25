@@ -17,6 +17,7 @@ export const BOT = {
   speedPercent: BOT_LEVELS.medium.speedPercent,
   payloadFirst: BOT_LEVELS.medium.payloadFirst,
   doubleBalance: BOT_LEVELS.medium.doubleBalance,
+  maxAvoid: 0.8,               // largest push-away from other robots/poles, compared with 1.0 for the pull toward the goal (smaller = less dithering in a crowd)
   clearance: 0.02,             // m, how far above the pole top the ring's bottom is held when placing
   autoHumanPlayer: true,       // the Human Player of a Squad with a person on it also works by itself (CORE when it runs low, Payload for the bot)
   autoPayloadForPlayers: true, // ...and loads the Payload on YOUR robot when it waits still, fully inside the Source Zone (F still works too)

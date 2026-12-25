@@ -89,6 +89,9 @@ export class Bot {
           }
         }
       }
+      // keep the push-away from overpowering the pull toward the goal (otherwise two robots in the middle just dance)
+      const am = Math.hypot(ax, az);
+      if (am > BOT.maxAvoid) { ax *= BOT.maxAvoid / am; az *= BOT.maxAvoid / am; }
       const n = dist || 1;
       dx = dx / n + ax; dz = dz / n + az;
     }
@@ -200,12 +203,13 @@ export class Bot {
     if (this.payloadGaveUp || (m.humanSquads.has(r.squad) && !BOT.autoHumanPlayer) || !r.payload || r.payload.state !== 'reserve') return false;
     if (m.timer.remaining < BOT.payloadLastStart) return false;
     if (r.slot === 0 || m.humanSquads.has(r.squad)) return true;   // on a person's Squad the bot fetches its Payload right away, the person drives robot 1
-    // Double Payload (both robots score their own Payload = Payload Bonus): robot 2 goes as soon as robot 1 has its Payload
-    // out of the Source Zone (so they don't crowd the corner), or has given up, or it has been scored.
-    if (m.score[r.squad].payloadScored) return true;
+    // Take turns: only ONE robot of a Squad works on a Payload at a time, the other scores rings meanwhile.
+    // Robot 2 goes for its own Payload once robot 1 is completely done with the Source Zone and the Drop Zone corner
+    // (its Payload is tipped out and it has driven off, or it gave up). Both scoring their own Payload = Payload Bonus.
     const mate = m.bots.find((b) => b !== this && b.robot.squad === r.squad && b.robot.payload);
     if (!mate) return true;
-    return (mate.robot.payload.state !== 'reserve' && mate.state !== 'getPayload') || mate.payloadGaveUp;
+    const busy = ['getPayload', 'deliverPayload', 'dumpWait'].includes(mate.state);
+    return !busy && (mate.robot.payload.state !== 'reserve' || mate.payloadGaveUp);
   }
 
   pickRing() {
