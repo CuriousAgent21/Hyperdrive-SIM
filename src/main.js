@@ -8,6 +8,8 @@ import { loadKeys, listenKeys } from './game/keymap.js';
 import { applySavedSettings, startSettings, settingsAccess } from './ui/settings.js';
 import { createWorld, FixedClock } from './game/world.js';
 import { buildField } from './game/fieldBuild.js';
+import { startSidebar } from './ui/sidebar.js';
+import { startKeyShow } from './ui/keyshow.js';
 import { CAMERA } from '../config/camera.js';
 import { Cameras } from './game/cameras.js';
 import { Input } from './game/input.js';
@@ -168,6 +170,8 @@ async function main() {
     }
   });
   startSettings();
+  startSidebar();                              // More (top right of Home) -> all settings
+  startKeyShow({ input, match, keys });        // lights up the keys you press
   startOffline();      // the Home screen's "Save for offline" button (nothing is saved unless it is pressed)
   if (location.search.includes('tune')) startTuner();
   if (location.search.includes('debug')) window.__hd = { match, cameras, input, keys, world, RAPIER, get assist() { return assist; } }; // for testing only
