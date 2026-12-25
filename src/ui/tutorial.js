@@ -30,7 +30,7 @@ const STEPS = [
     keys: [{ a: 'cargo', taps: 1 }] },
   { title: 'STARBURST button', info: true, keyOnly: 'starburst',
     text: `Your Human Player presses this once your Squad has scored ${STARBURST.threshold} CORE (or ${STARBURST.threshold - STARBURST.payloadReduction} after a Payload is scored). It opens your Vault with the Golden CORE. Pressing it too early is a Major foul, so it does nothing here.` },
-  { title: 'Challenge: pick up a CORE', challenge: true, text: 'Lower the arm, drive so a CORE ring sits between the open fingers, tap the claw key to close it, then lift the arm. Use R to get a fresh CORE if you need one.',
+  { title: 'Challenge: pick up a CORE', challenge: true, text: 'Lower the arm, drive so a CORE ring sits between the open fingers, tap the claw key to close it, then lift the arm. Use {hpCore} to get a fresh CORE if you need one.',
     check: (c) => !!c.robot.claw.held },
   { title: 'Challenge: score a CORE', challenge: true, text: 'Carry it to a pole in your colour, raise the arm to about 45-50 degrees, line the hole up over the pole, open the claw, then back away. It scores when it slides down the pole.',
     check: (c) => c.match.score[c.robot.squad].coresScored > 0 },
@@ -66,6 +66,8 @@ export class Tutorial {
   }
 
   // ----- helpers -----
+  // {action} in a step's text turns into that player's key, e.g. {hpCore} -> R (or whatever they set)
+  #words(text, p) { return text.replace(/\{(\w+)\}/g, (_, a) => keyName(this.#code(p, a))); }
   #code(p, a) { return this.keys[actionFor(p.n, a)]; }
   #enter(p, i) {
     p.step = i; p.flash = 0;
@@ -173,7 +175,7 @@ export class Tutorial {
     const buttons = s.info
       ? `<button class="btn small primary" data-p="${p.n}" data-act="next">Next</button>`
       : `<button class="btn small" data-p="${p.n}" data-act="skip">Skip step</button>`;
-    p.el.innerHTML = `${head}<div class="ttitle">${esc(s.title)} ${count}</div><div class="ttext">${esc(s.text)}</div>${body}${ok}`
+    p.el.innerHTML = `${head}<div class="ttitle">${esc(s.title)} ${count}</div><div class="ttext">${esc(this.#words(s.text, p))}</div>${body}${ok}`
       + `<div class="tbtns">${buttons}<button class="btn small" data-p="${p.n}" data-act="skipall">Skip tutorial</button></div>`;
   }
 

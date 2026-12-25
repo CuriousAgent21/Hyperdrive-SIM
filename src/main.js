@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { PHYSICS } from '../config/physics.js';
 import { KEYSETS, actionFor } from '../config/controls.js';
-import { loadKeys } from './game/keymap.js';
+import { loadKeys, listenKeys } from './game/keymap.js';
 import { applySavedSettings, startSettings, settingsAccess } from './ui/settings.js';
 import { createWorld, FixedClock } from './game/world.js';
 import { buildField } from './game/fieldBuild.js';
@@ -21,6 +21,10 @@ import { startTuner } from './ui/tuner.js';
 import { Tutorial } from './ui/tutorial.js';
 import { TouchControls, wantsTouch } from './ui/touch.js';
 import { startOffline } from './ui/offline.js';
+import { playIntro, shouldPlayIntro } from './ui/intro.js';
+import { DEVICES } from '../config/device.js';
+import { EASY } from '../config/easy.js';
+import { Assist } from './game/assist.js';
 
 const PRESS_ACTIONS = ['clawToggle', 'starburst', 'speedDown', 'speedUp', 'cargo', 'hpCore', 'hpPayload'];
 
@@ -99,7 +103,9 @@ async function main() {
 
   loader.step('Pairing ESP Wi-Fi...', 0.1);
   setBotLevel(options.difficulty);
-  applySavedSettings();      // sliders from the Settings panel, saved last time
+  const easy = options.easy === 'on' && !tut;
+  if (easy) for (const [path, v] of Object.entries(EASY.physics)) { const [g, k] = path.split('.'); PHYSICS[g][k] = v; }   // Easy mode numbers (config/easy.js)
+  applySavedSettings();      // sliders from the Settings panel, saved last time (they win over Easy mode)
   // Two key sets: 1 player (the usual keys) and 2 players (Player 1 left half, Player 2 right half). The match uses the one that fits.
   const keysets = { one: loadKeys(undefined, 'one'), two: loadKeys(undefined, 'two') };
   const input = new Input(keysets.one);   // switched to the right set just below, once we know how many people play
@@ -108,7 +114,7 @@ async function main() {
   const p1 = match.players[1];
   const activeSet = Object.keys(match.players).length > 1 ? 'two' : 'one';
   const keys = keysets[activeSet];
-  input.setKeymap(keys);
+  input.setKeymap(listenKeys(keys, activeSet));
   const humans = [match.players[1], match.players[2]].filter(Boolean);
   if (tut) match.tutorial = true;
   const cameras = new Cameras(renderer, humans, p1 ? p1.squad : 'red', tut ? CAMERA.tutorial : CAMERA.chase);
@@ -120,7 +126,8 @@ async function main() {
   }
   input.whenPressed('switchCamera', () => cameras.toggle());
 
-  const hud = new Hud({ robot: robotModel.status, arena: arenaModel.status, keysets, players: Object.keys(match.players).map(Number) });
+  const hud = new Hud({ robot: robotModel.status, arena: arenaModel.status, keysets, players: Object.keys(match.players).map(Number), easy });
+  const assist = easy ? new Assist({ robots: Object.values(match.players), elements: match.elements }) : null;   // green pole glow
   const testMode = options.testMode === 'on' && !tut;
   document.getElementById('testbadge').hidden = !testMode;
   const restart = (opts) => { location.hash = '#play'; location.reload(); void opts; };
@@ -128,7 +135,7 @@ async function main() {
   const menus = new Menus({
     keysets, activeSet, input,
     onPlay: (opts) => {
-      if (tut || opts.setup !== options.setup || opts.mode !== options.mode || opts.difficulty !== options.difficulty || opts.testMode !== options.testMode || match.ended) return restart(opts);
+      if (tut || opts.setup !== options.setup || opts.mode !== options.mode || opts.easy !== options.easy || opts.device !== options.device || opts.difficulty !== options.difficulty || opts.testMode !== options.testMode || match.ended) return restart(opts);
       if (!match.started) match.start();
       paused = false;
       menus.showPlaying();
@@ -136,7 +143,7 @@ async function main() {
     onAgain: () => restart(options),
     onHome: () => { paused = true; },
     onScreen: (playing) => settingsAccess(playing, testMode),
-    onKeysChanged: (set) => { if (set === activeSet) input.setKeymap(keysets[set]); hud.showKeys(); },
+    onKeysChanged: (set) => { if (set === activeSet) input.setKeymap(listenKeys(keysets[set], set)); hud.showKeys(); },
   });
   // End game: the button, or Cmd/Ctrl + Delete (Backspace). It asks first, so a stray key press cannot end a match.
   // While the question is open the match is paused; pressing the shortcut again counts as "yes", Escape as "no".
@@ -163,9 +170,10 @@ async function main() {
   startSettings();
   startOffline();      // the Home screen's "Save for offline" button (nothing is saved unless it is pressed)
   if (location.search.includes('tune')) startTuner();
-  if (location.search.includes('debug')) window.__hd = { match, cameras, input, keys, world, RAPIER }; // for testing only
+  if (location.search.includes('debug')) window.__hd = { match, cameras, input, keys, world, RAPIER, get assist() { return assist; } }; // for testing only
 
   const clock = new FixedClock((dt) => match.step(dt), hz);
+  if (!autoPlay && shouldPlayIntro()) playIntro();   // the opening animation sits on top of the loading screen and the Home screen
   loader.hide();
   const touch = wantsTouch() ? new TouchControls(input) : null;
   if (touch) document.body.classList.add('touch');   // on-screen buttons on phones and iPads (or add ?touch to the address)
@@ -187,13 +195,16 @@ async function main() {
 
   let last = performance.now();
   let overShown = false;
+  const minFrameMs = (1000 / (DEVICES[options.device] ?? DEVICES.laptop).fps) * 0.9;   // Laptop 60 fps, Mobile 30 fps
   function frame(now) {
+    if (now - last < minFrameMs) { requestAnimationFrame(frame); return; }
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     if (!paused || !match.started) clock.advance(dt);
     match.frame(paused && match.started ? 0 : dt);
     menus.updateBar(match);
     if (tutorial) tutorial.update(dt);
+    if (assist) assist.update();
     if (touch) touch.show(input.enabled && !match.ended);
     menus.updateFeed(match);
     hud.update({ cameraMode: cameras.mode, match });

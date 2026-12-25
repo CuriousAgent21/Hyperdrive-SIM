@@ -4,6 +4,7 @@
 import { KEY_LABELS, PLAYER_ACTIONS } from '../../config/controls.js';
 import { MODELS } from '../../config/models.js';
 import { keyName } from '../game/keymap.js';
+import { EASY } from '../../config/easy.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -14,7 +15,8 @@ export function modelsSummary(robotStatus, arenaStatus) {
 
 export class Hud {
   // keysets = { one, two }; players = the player numbers in this match, e.g. [1] or [1, 2]
-  constructor({ robot, arena, keysets, players = [1] }) {
+  constructor({ robot, arena, keysets, players = [1], easy = false }) {
+    this.easy = easy; this.showAll = !easy;     // Easy mode shows only the main keys until "Show all keys" is pressed
     this.keysets = keysets;
     this.players = players;
     this.thisMatch = players.length > 1 ? 'two' : 'one';     // the key set this match really uses
@@ -39,13 +41,20 @@ export class Hud {
     const players = this.view === 'two' ? [1, 2] : [1];
     for (const p of players) {
       if (players.length > 1) { const h = document.createElement('div'); h.className = 'sub'; h.textContent = `Player ${p}`; list.appendChild(h); }
-      for (const action of [...PLAYER_ACTIONS, ...(p === 1 ? ['switchCamera'] : [])]) {
+      const all = [...PLAYER_ACTIONS, ...(p === 1 ? ['switchCamera'] : [])];
+      for (const action of this.showAll ? all : all.filter((a) => EASY.essentialKeys.includes(a))) {
         const code = keys[p === 1 ? action : `p2_${action}`];
         const row = document.createElement('div');
         row.className = 'key-row';
         row.innerHTML = `<kbd>${keyName(code)}</kbd><span>${KEY_LABELS[action]}</span>`;
         list.appendChild(row);
       }
+    }
+    if (this.easy) {
+      const more = document.createElement('button'); more.className = 'btn small';
+      more.textContent = this.showAll ? 'Show fewer keys' : 'Show all keys';
+      more.onclick = () => { this.showAll = !this.showAll; this.showKeys(); more.blur(); };
+      list.appendChild(more);
     }
   }
 
