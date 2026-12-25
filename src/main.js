@@ -13,6 +13,7 @@ import { Cameras } from './game/cameras.js';
 import { Input } from './game/input.js';
 import { loadModel } from './game/modelLoader.js';
 import { Match } from './game/match.js';
+import { startSound, tapToStart } from './ui/sound.js';
 import { setBotLevel } from '../config/bots.js';
 import { makeSpaceBackground, makeStarfield } from './game/starfield.js';
 import { Hud } from './ui/hud.js';
@@ -173,7 +174,8 @@ async function main() {
   if (location.search.includes('debug')) window.__hd = { match, cameras, input, keys, world, RAPIER, get assist() { return assist; } }; // for testing only
 
   const clock = new FixedClock((dt) => match.step(dt), hz);
-  if (!autoPlay && shouldPlayIntro()) playIntro();   // the opening animation sits on top of the loading screen and the Home screen
+  startSound({ input, match });
+  if (!autoPlay && shouldPlayIntro()) tapToStart(playIntro);   // "Tap to start" (so sound is allowed), then the opening animation
   loader.hide();
   const touch = wantsTouch() ? new TouchControls(input) : null;
   if (touch) document.body.classList.add('touch');   // on-screen buttons on phones and iPads (or add ?touch to the address)
