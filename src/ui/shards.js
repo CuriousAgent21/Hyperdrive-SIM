@@ -1,6 +1,8 @@
 // src/ui/shards.js - the Shards box on Home (left of More) and "what you earned" on the Time! screen.
 import './shards.css';
 import { computeRewards } from '../game/rewards.js';
+import { rpc, signedIn } from './account.js';
+import { guestId } from './board.js';
 
 const STORE = 'hyperdrive.shards.v1';
 
@@ -16,8 +18,10 @@ export const CRYSTAL = `<svg viewBox="0 0 100 94" aria-hidden="true"><g stroke="
 <path d="M34 76 41 70 47 76 45 91 36 90Z" fill="#8a4fb3"/><path d="M34 76 40 79 47 76 41 70Z" fill="#dcb0f0"/></g></svg>`;
 
 export function startShards() {
-  let total = 0;
-  try { total = Number(localStorage.getItem(STORE)) || 0; } catch { /* storage blocked */ }
+  // guests and the signed-in player have their own count
+  const key = () => (signedIn() ? `${STORE}.me` : STORE);
+  const cached = () => { try { return Number(localStorage.getItem(key())) || 0; } catch { return 0; } };
+  let total = cached();
 
   const box = document.createElement('div');
   box.id = 'shards-box';
@@ -33,17 +37,33 @@ export function startShards() {
     box.querySelector('b').textContent = n;
     box.title = `${n} Shards`;
     box.setAttribute('aria-label', `${n} Shards`);
-    try { localStorage.setItem(STORE, String(n)); } catch { /* ignore */ }
+    try { localStorage.setItem(key(), String(n)); } catch { /* ignore */ }
   };
   set(total);
 
+  // the database holds the real count; if it cannot be reached we keep showing the last one
+  async function sync() {
+    set(cached());
+    const me = signedIn();
+    try {
+      const [row] = await rpc('my_rank', { p_guest: guestId() });
+      if (me !== signedIn()) return;
+      if (row) set(row.shards); else if (me) set(0);
+    } catch { /* offline or asleep */ }
+  }
+  window.addEventListener('hd-account', sync);
+
   return {
-    screen(which) { box.hidden = which !== 'home'; },
+    screen(which) { box.hidden = which !== 'home'; if (which === 'home') sync(); },
     // facts is null for a match that earns nothing (two players, Watch bots, ended early)
     matchFinished(facts) {
       if (!facts) { earned.textContent = ''; return; }
       const r = computeRewards(facts);
       set(total + r.shards);
+      // send what happened; the database works out the same numbers and keeps the totals
+      rpc('submit_match', { p_guest: guestId(), p_facts: facts })
+        .then(([row]) => { if (row) set(row.shards); })
+        .catch(() => { earned.insertAdjacentHTML('beforeend', '<p class="reward-why">Could not reach the server, so this match is not on the leaderboard.</p>'); });
       earned.innerHTML = `<p class="reward-total">+${r.shards} Shards${facts.practice ? '' : ` &middot; +${r.rank} ranking points`}</p>
         <p class="reward-why">${r.items.map((i) => i.label).join(', ')} &middot; &times;${Math.round(r.multiplier * 100) / 100}</p>`;
     },
