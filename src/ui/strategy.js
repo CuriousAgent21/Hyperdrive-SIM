@@ -6,7 +6,7 @@ import './strategy.css';
 import { FIELD } from '../../config/field.js';
 import { MATCH, STARBURST } from '../../config/rules.js';
 
-export const PLAYBACK = 1.5;                  // how many match seconds pass in one real second
+export const PLAYBACK = 3;                  // how many match seconds pass in one real second
 const IN = 0.0254;
 const HALF = FIELD.size / 2;
 const R = 'red';
