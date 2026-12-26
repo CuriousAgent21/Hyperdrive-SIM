@@ -1,8 +1,8 @@
 // config/social.js - the Share and Feedback buttons on the Home screen.
 export const SHARE = {
   link: 'https://play.hyperdrive-sim.workers.dev',
-  message: 'Try my robot game, HYPERDRIVE! Play it here:',   // the link is added after this
-  subject: 'Try my robot game, HYPERDRIVE!',                  // the email subject
+  message: 'Try HYPERDRIVE, a 2v2 robot game based on NRL 2026. Play it here:',   // the link is added after this
+  subject: 'Try this robot game, HYPERDRIVE!',                  // the email subject
 };
 
 // Feedback goes into the Google Form "HYPERDRIVE feedback", which fills a Google Sheet.
