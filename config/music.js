@@ -5,7 +5,7 @@ export const HOME_TRACKS = [
 ];
 // The one song played during a match. public/music/local/ is NOT uploaded to GitHub (see .gitignore).
 // If the file is not there, the match is simply silent.
-export const MATCH_TRACK = 'music/local/match.mp3';
+export const MATCH_TRACK = 'music/match.mp3';
 export const MUSIC = {
   homeVolume: 0.6,   // 0 = silent, 1 = the file's full volume (the file is already made quieter)
   matchVolume: 0.2,  // lower than home, so the match music stays in the background
