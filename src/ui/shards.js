@@ -1,0 +1,51 @@
+// src/ui/shards.js - the Shards box on Home (left of More) and "what you earned" on the Time! screen.
+import './shards.css';
+import { computeRewards } from '../game/rewards.js';
+
+const STORE = 'hyperdrive.shards.v1';
+
+// The crystal: one main pillar, two leaning ones and small ones at the base, with gold edges.
+export const CRYSTAL = `<svg viewBox="0 0 100 94" aria-hidden="true"><g stroke="#f2c14e" stroke-width="2" stroke-linejoin="round">
+<g transform="rotate(-32 40 80)"><path d="M33 42 40 32 40 46Z" fill="#dcb0f0"/><path d="M40 32 48 42 40 46Z" fill="#b57bd9"/><path d="M33 42 40 46 40 82 33 78Z" fill="#a467cc"/><path d="M40 46 48 42 48 78 40 82Z" fill="#7e42a8"/></g>
+<g transform="rotate(32 60 80)"><path d="M52 40 60 30 60 44Z" fill="#dcb0f0"/><path d="M60 30 67 40 60 44Z" fill="#b57bd9"/><path d="M52 40 60 44 60 82 52 78Z" fill="#a467cc"/><path d="M60 44 67 40 67 78 60 82Z" fill="#7e42a8"/></g>
+<path d="M39 22 50 4 45 27Z" fill="#c795e6"/><path d="M50 4 57 27 45 27Z" fill="#e6c4f7"/><path d="M50 4 62 22 57 27Z" fill="#a467cc"/>
+<path d="M39 22 45 27 45 86 39 80Z" fill="#9b5cc4"/><path d="M45 27 57 27 57 86 45 86Z" fill="#b274d8"/><path d="M57 27 62 22 62 80 57 86Z" fill="#7a3ea3"/>
+<path d="M20 74 28 68 36 76 33 88 22 85Z" fill="#a467cc"/><path d="M20 74 28 77 36 76 28 68Z" fill="#dcb0f0"/>
+<path d="M64 76 73 69 81 75 77 86 66 88Z" fill="#8a4fb3"/><path d="M64 76 72 78 81 75 73 69Z" fill="#c795e6"/>
+<path d="M50 68 55 62 61 67 60 89 51 89Z" fill="#a467cc"/><path d="M50 68 55 71 61 67 55 62Z" fill="#e6c4f7"/>
+<path d="M34 76 41 70 47 76 45 91 36 90Z" fill="#8a4fb3"/><path d="M34 76 40 79 47 76 41 70Z" fill="#dcb0f0"/></g></svg>`;
+
+export function startShards() {
+  let total = 0;
+  try { total = Number(localStorage.getItem(STORE)) || 0; } catch { /* storage blocked */ }
+
+  const box = document.createElement('div');
+  box.id = 'shards-box';
+  box.hidden = true;
+  box.innerHTML = `${CRYSTAL}<b></b>`;
+  document.body.append(box);
+  const earned = document.createElement('div');
+  earned.id = 'reward';
+  document.getElementById('results').before(earned);
+
+  const set = (n) => {
+    total = n;
+    box.querySelector('b').textContent = n;
+    box.title = `${n} Shards`;
+    box.setAttribute('aria-label', `${n} Shards`);
+    try { localStorage.setItem(STORE, String(n)); } catch { /* ignore */ }
+  };
+  set(total);
+
+  return {
+    screen(which) { box.hidden = which !== 'home'; },
+    // facts is null for a match that earns nothing (two players, Watch bots, ended early)
+    matchFinished(facts) {
+      if (!facts) { earned.textContent = ''; return; }
+      const r = computeRewards(facts);
+      set(total + r.shards);
+      earned.innerHTML = `<p class="reward-total">+${r.shards} Shards${facts.practice ? '' : ` &middot; +${r.rank} ranking points`}</p>
+        <p class="reward-why">${r.items.map((i) => i.label).join(', ')} &middot; &times;${Math.round(r.multiplier * 100) / 100}</p>`;
+    },
+  };
+}

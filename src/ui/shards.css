@@ -1,0 +1,8 @@
+/* Shards box (top of Home, left of More) and the reward lines on the Time! screen */
+#shards-box { position: fixed; right: 124px; top: 12px; z-index: 11; display: flex; align-items: center; gap: 6px; height: 46px; padding: 0 12px;
+  border: 2px solid #f2c14e; border-radius: 10px; background: rgba(0, 0, 0, 0.55); color: #ffe29a; font-size: 18px; }
+#shards-box[hidden], body.side-open #shards-box { display: none; }
+#shards-box svg { width: 34px; height: 32px; }
+#reward p { margin: 4px 0; }
+.reward-total { color: #ffe29a; font-weight: 700; font-size: 18px; }
+.reward-why { font-size: 12px; opacity: 0.8; }

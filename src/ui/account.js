@@ -98,7 +98,7 @@ export function startAccount() {
     const signedIn = !!saved.session;
     const resetting = link?.type === 'recovery';
     $('.acc-new').hidden = !resetting;
-    bar.textContent = signedIn ? (saved.name || 'My account') : 'Guest \u00b7 Sign in';
+    bar.textContent = signedIn ? (saved.name || 'My account') : 'Sign in';
     $('.acc-title').textContent = signedIn ? (saved.name || 'My account') : 'Sign in';
     form.hidden = signedIn || resetting;
     $('.acc-out').hidden = !signedIn || resetting;
