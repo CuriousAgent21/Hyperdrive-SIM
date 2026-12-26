@@ -6,7 +6,7 @@ import './strategy.css';
 import { FIELD } from '../../config/field.js';
 import { MATCH, STARBURST } from '../../config/rules.js';
 
-export const PLAYBACK = 1.5;                  // how many match seconds pass in one real second
+export const PLAYBACK = 3;                    // how many match seconds pass in one real second
 const IN = 0.0254;
 const HALF = FIELD.size / 2;
 const R = 'red';
@@ -31,17 +31,17 @@ const YOU = [
   [54, at(2, 8)], [66, beside(HIGH[1], 0.25), 'high1'],
   [76, VAULT], [90, beside(STAR[0], 0.25), 'star0'],
   [100, VAULT], [114, beside(STAR[0], 0.25), 'star0'],
-  [120, at(-40, -36)], [126, [STATION[0], STATION[1] - 0.75]], [136, [STATION[0], STATION[1] - 0.12], 'dock'],
-  [150, [STATION[0], STATION[1] - 0.12]],
+  [120, at(-40, -36)], [126, [STATION[0], STATION[1] - 0.75]], [136, [STATION[0], STATION[1] - 0.21], 'dock'],
+  [150, [STATION[0], STATION[1] - 0.21]],
 ];
 const MATE = [
   [0, at(12, -48)],
   [12, at(24, 14)], [24, beside(HIGH[2], 0.25), 'high2'],
   [36, at(34, 30)], [52, SOURCE, 'load'], [68, DROP, 'payload'],
   [78, at(30, -30)], [90, beside(HIGH[2], 0.25), 'high2'],
-  [100, VAULT], [114, beside(STAR[1], 0.25), 'star1'],
-  [118, at(-6, -40)], [132, [STATION[0], STATION[1] + 0.75]], [142, [STATION[0], STATION[1] + 0.12], 'dock'],
-  [150, [STATION[0], STATION[1] + 0.12]],
+  [94, at(2, 6)], [112, VAULT], [124, beside(STAR[1], 0.25), 'star1'],      // waits, so only one robot is at the Vault
+  [132, [STATION[0], STATION[1] + 0.75]], [142, [STATION[0], STATION[1] + 0.21], 'dock'],
+  [150, [STATION[0], STATION[1] + 0.21]],
 ];
 const NOW = [
   [0, 'You fetch the Payload. Teammate scores CORE.'],
@@ -66,7 +66,7 @@ export function showStrategy(root, onDone) {
   const box = document.createElement('div');
   box.className = 'strategy';
   box.innerHTML = '<div class="strategy-top"><div class="strategy-time"></div><div class="strategy-now"></div></div><canvas width="900" height="900"></canvas>'
-    + '<div class="strategy-key"><span><i></i>You</span><span><i class="mate"></i>Teammate</span><span>Example plan at 1.5x speed</span></div>'
+    + `<div class="strategy-key"><span><i></i>You</span><span><i class="mate"></i>Teammate</span><span>Example plan at ${PLAYBACK}x speed</span></div>`
     + '<div class="tbtns"><button class="btn" data-s="again">Watch again</button><button class="btn primary" data-s="done">Skip</button></div>';
   root.appendChild(box);
   const canvas = box.querySelector('canvas'), g = canvas.getContext('2d');
