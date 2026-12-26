@@ -5,6 +5,7 @@ export class Input {
   constructor(keymap, target = window) {
     this.setKeymap(keymap);
     this.held = new Set();
+    this.sticks = {};               // controller sticks by player number: { x, y }
     this.enabled = true;            // false on the menus and after the match: keys do nothing
     this.capture = null;            // set to a function while the Button Mapping page waits for a key
     this.onPress = new Map(); // action -> function

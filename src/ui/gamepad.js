@@ -149,6 +149,7 @@ export function startGamepad({ input, match }) {
   // one player's buttons in a match. `buttons` says which button does what for this player.
   function play(n, b, was, ax, ay, buttons, skip, other) {
     const edge = (i) => b[i] && !was[i];
+    input.sticks[n] = { x: ax, y: ay };           // how far the stick is pushed sets the speed
     set(actionFor(n, 'forward'), ay < -0.35); set(actionFor(n, 'back'), ay > 0.35);
     set(actionFor(n, 'turnLeft'), ax < -0.35); set(actionFor(n, 'turnRight'), ax > 0.35);
     const tutorial = document.getElementById('tutorial').hidden === false;
@@ -167,6 +168,7 @@ export function startGamepad({ input, match }) {
   function tick(now) {
     const dt = (now - last) / 1000; last = now; navWait -= dt;
     const list = pads();
+    input.sticks = {};                             // filled again below for whoever is playing
     splitting = !!(two() && list.length === 1 && list[0].mapping === 'standard' && (splitMode === 'on' || (splitMode === 'auto' && isPair(list[0]))));
     list.slice(0, 2).forEach((g, k) => {
       const b = g.buttons.map((x) => x.pressed || x.value > 0.4);
