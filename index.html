@@ -201,8 +201,8 @@
       background: #3b1519; border: 1px solid #a63a44; color: #ffd9dc; z-index: 20; }
     @media (max-width: 800px) { .panel { display: none; } .team { min-width: 90px; } }
 
-    /* home screen music player, bottom-right */
-    #music { position: fixed; right: 12px; bottom: 12px; z-index: 11; width: 210px; padding: 8px 10px; text-align: left; font-size: 12px; }
+    /* home screen music player, bottom-left (Netlify's banner covers the bottom-right) */
+    #music { position: fixed; left: 12px; bottom: 12px; z-index: 11; width: 210px; padding: 8px 10px; text-align: left; font-size: 12px; }
     #music[hidden], #music [hidden] { display: none; }
     #music b, #music small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #music small { color: var(--muted); }
@@ -210,7 +210,7 @@
     #music button { min-width: 34px; height: 30px; font: inherit; color: var(--text); background: rgba(57, 255, 20, .08);
       border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
     #music input { flex: 1; min-width: 0; accent-color: var(--accent); }
-    @media (max-width: 700px) { #music { width: 150px; right: 6px; bottom: 6px; } #music input { display: none; } }
+    @media (max-width: 700px) { #music { width: 150px; left: 6px; bottom: 6px; } #music input { display: none; } }
 
     /* loading screen */
     #loading { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center;
