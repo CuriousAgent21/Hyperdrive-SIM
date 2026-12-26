@@ -15,6 +15,7 @@ try { Object.assign(map, JSON.parse(localStorage.getItem(STORE) || '{}')); } cat
 const pads = () => Array.from(navigator.getGamepads ? navigator.getGamepads() : []).filter(Boolean);
 
 export function padBrand(id = '') {
+  if (/045e|xbox|xinput/i.test(id)) return 'xbox';      // first: its name also says "Wireless Controller"
   if (/054c|dualsense|dualshock|playstation|wireless controller/i.test(id)) return 'ps';
   if (/057e|nintendo|switch|joy-?con|pro controller/i.test(id)) return 'switch';
   return 'xbox';
@@ -33,20 +34,51 @@ export function buttonPicture(i, brand) {
 }
 const STICK = { forward: '\u2191', back: '\u2193', turnLeft: '\u2190', turnRight: '\u2192' };
 
-let brand = 'xbox', usingPad = false;
-export function glyphFor(action) {
+// The names on the on-screen buttons of a phone or tablet (see touch.js)
+const TOUCH = { forward: 'STICK \u2191', back: 'STICK \u2193', turnLeft: 'STICK \u2190', turnRight: 'STICK \u2192', armUp: 'ARM \u25B2', armDown: 'ARM \u25BC',
+  clawToggle: 'CLAW', cargo: 'CARGO', hpCore: 'CORE', hpPayload: 'PAYLOAD', starburst: 'STAR BURST', speedDown: 'SPEED \u2212', speedUp: 'SPEED +', switchCamera: 'CAM' };
+
+// What each player is using right now: 'keys', 'touch', 'ps', 'switch' or 'xbox'. It changes as soon as they use something else.
+const touchScreen = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const device = { 1: touchScreen ? 'touch' : 'keys', 2: 'keys' };
+let brand = 'xbox';                       // the last controller used (for the settings list)
+
+export function glyphFor(action, n = 1) {
+  const d = device[n];
+  if (d === 'keys') return null;           // keyboard: the game already shows key names
+  if (d === 'touch') return TOUCH[action] ? `<i class="pad sq">${TOUCH[action]}</i>` : null;
   if (STICK[action]) return `<i class="pad stick">L</i>${STICK[action]}`;
-  return map[action] == null ? null : buttonPicture(map[action], brand);
+  return map[action] == null ? null : buttonPicture(map[action], d);
+}
+
+// Words in the tutorial that only make sense for a keyboard
+function adapt(text, d) {
+  if (d === 'keys') return text;
+  const stick = d === 'touch' ? 'Drag the on-screen stick' : 'Push the left stick';
+  return text.replace('Hold a key and', `${stick} and`).replace(/\b([Oo])ne key\b/g, '$1ne button').replace(/claw key/g, 'claw button');
 }
 
 export function startGamepad({ input, match }) {
-  window.hdPadGlyph = (action) => (usingPad ? glyphFor(action) : null);   // used by the key display and the tutorial
+  window.hdPadGlyph = (action, n = 1) => glyphFor(action, n);   // used by the key display and the tutorial
+  const two = () => !!match.players[2];
+  const keyboardOrTouch = (d) => { device[1] = d === 'keys' || !two() ? d : device[1]; if (two() && !pads()[0]) device[1] = d; if (two() && !pads()[1]) device[2] = d; };
+  window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') keyboardOrTouch('touch'); }, true);
   const toast = Object.assign(document.createElement('div'), { id: 'pad-toast', hidden: true });
   document.body.appendChild(toast);
   const say = (t) => { toast.textContent = t; toast.hidden = false; clearTimeout(say.t); say.t = setTimeout(() => { toast.hidden = true; }, 3000); };
-  window.addEventListener('gamepadconnected', (e) => { brand = padBrand(e.gamepad.id); usingPad = true; say('Controller connected'); draw(); });
-  window.addEventListener('gamepaddisconnected', () => { usingPad = pads().length > 0; say('Controller disconnected'); });
-  window.addEventListener('keydown', () => { usingPad = false; });
+  const NAMES = { ps: 'PlayStation', switch: 'Nintendo Switch', xbox: 'Xbox-style' };
+  window.addEventListener('gamepadconnected', (e) => {
+    brand = padBrand(e.gamepad.id);
+    const k = pads().findIndex((g) => g.index === e.gamepad.index);
+    if (k === 0 || k === 1) device[k + 1] = brand;
+    say(e.gamepad.mapping === 'standard' ? `${NAMES[brand]} controller connected` : 'This controller has an unusual button layout. Try Chrome, or both Joy-Cons together.');
+    draw();
+  });
+  window.addEventListener('gamepaddisconnected', () => {
+    for (const n of [1, 2]) if (!pads()[n - 1] && !['keys', 'touch'].includes(device[n])) device[n] = 'keys';
+    say('Controller disconnected');
+  });
+  window.addEventListener('keydown', () => keyboardOrTouch('keys'));
 
   // ---------- settings: see and change the controller buttons ----------
   const box = Object.assign(document.createElement('div'), { id: 'pad-box' });
@@ -98,7 +130,7 @@ export function startGamepad({ input, match }) {
       const was = prev[k] || [];
       const edge = (i) => b[i] && !was[i];
       const ax = g.axes[0] || 0, ay = g.axes[1] || 0;
-      if (b.some(Boolean) || Math.hypot(ax, ay) > 0.5) { usingPad = true; const br = padBrand(g.id); if (br !== brand) { brand = br; draw(); } }
+      if (b.some(Boolean) || Math.hypot(ax, ay) > 0.5) { const br = padBrand(g.id); device[k + 1] = br; if (br !== brand) { brand = br; draw(); } }
       prev[k] = b;
 
       if (waiting) {
@@ -123,7 +155,10 @@ export function startGamepad({ input, match }) {
           else set(actionFor(n, a), !!b[i]);
         }
         if (edge(9)) document.getElementById('menu-btn')?.click();
-        if (document.getElementById('tutorial').hidden === false && edge(13)) document.querySelector(`#tutorial button[data-p="${n}"]`)?.click();   // d-pad down = Skip / Next
+        if (document.getElementById('tutorial').hidden === false && edge(13)) {   // d-pad down = Skip / Next (or Skip demo)
+          const demo = document.querySelector(`.mentor-frame.solo:not([hidden]) button, .mentor-frame.p${n}-half:not([hidden]) button`);
+          (demo || document.querySelector(`#tutorial button[data-p="${n}"]`))?.click();
+        }
       } else if (k === 0) {
         for (const a of [...held]) set(a, false);
         const items = visibleButtons();
@@ -134,21 +169,36 @@ export function startGamepad({ input, match }) {
           navWait = 0.22;
         }
         if (!dir) navWait = 0;
-        if (edge(0)) { const t = focus && items.includes(focus) ? focus : items[0]; highlight(t); t?.click(); }
-        if (edge(1)) document.getElementById('side-close')?.click();
+        const nintendo = padBrand(g.id) === 'switch';          // Nintendo: A (right) confirms, B (bottom) goes back
+        if (edge(nintendo ? 1 : 0)) { const t = focus && items.includes(focus) ? focus : items[0]; highlight(t); t?.click(); }
+        if (edge(nintendo ? 0 : 1)) document.getElementById('side-close')?.click();
       }
     });
-    // Tutorial cards and the Keys list show controller pictures while you are using a controller
-    if (usingPad) paintLabels();
+    paintLabels();   // tutorial cards and the Keys list follow whatever you are using
     requestAnimationFrame(tick);
   }
   const actionOf = Object.fromEntries(Object.entries(KEY_LABELS).map(([a, l]) => [l, a]));
+  // Swap the inside of an element for another version, remembering the keyboard one so it can come back
+  const swap = (el, html) => {
+    if (el.dataset.keys === undefined) { if (html == null) return; el.dataset.keys = el.innerHTML; }
+    const want = html ?? el.dataset.keys;
+    if (el.dataset.shown !== want) { el.dataset.shown = want; el.innerHTML = want; }
+  };
   function paintLabels() {
     for (const row of document.querySelectorAll('.tkey, .key-row')) {
       const k = row.querySelector('kbd'), s = row.querySelector('span');
       const a = s && actionOf[(s.firstChild?.textContent || '').trim()];
-      const html = a && glyphFor(a);
-      if (k && html && k.dataset.pad !== html) { k.dataset.pad = html; k.innerHTML = html; }
+      const n = row.closest('.tcard.p2') ? 2 : 1;
+      if (k && a) swap(k, glyphFor(a, n));
+    }
+    for (const t of document.querySelectorAll('.tcard .ttext, .mentor-say')) {
+      const n = t.closest('.tcard.p2, .mentor-frame.p2-half') ? 2 : 1;
+      if (t.dataset.words === undefined) t.dataset.words = t.textContent;
+      const from = t.dataset.words;
+      let to = adapt(from, device[n]);
+      const g = device[n] !== 'keys' && glyphFor('hpCore', n);
+      if (g) to = to.replace(/Use .+? to get a fresh CORE/, `Use ${g.replace(/<[^>]+>/g, '')} to get a fresh CORE`);
+      if (t.textContent !== to) t.textContent = to;
     }
   }
   requestAnimationFrame(tick);
