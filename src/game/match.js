@@ -16,7 +16,7 @@ import { Planner } from './planner.js';
 import { MatchTimer } from './matchTimer.js';
 import { Fouls } from './fouls.js';
 import { computeScore, randomStarMap, starburstThreshold, poleOfRing, ringInDropZone } from './scoring.js';
-import { sidesFromKeys } from './tankDrive.js';
+import { sidesFromKeys, sidesFromStick } from './tankDrive.js';
 import { stepSpeed } from './speed.js';
 import { inSourceZone, inDropZone, anyInside } from './geometry.js';
 
@@ -157,7 +157,13 @@ export class Match {
       if (r.bot) { if (running) r.bot.update(dt); else { r.setDrive(0, 0, dt); r.setManipulator(0, 0, dt); } continue; }
       const inp = this.input, a = (n) => (inp ? inp.down(actionFor(r.driver, n)) : false);
       const sides = sidesFromKeys({ forward: a('forward'), back: a('back'), turnLeft: a('turnLeft'), turnRight: a('turnRight') });
-      r.setDrive(sides.left, sides.right, dt);
+      // A controller stick (up to 100 %) takes over from the on/off keys while it is pushed
+      const stick = inp?.enabled ? inp.sticks[r.driver] : null;
+      const push = stick ? sidesFromStick(stick.x, stick.y) : null;
+      const analog = push && (push.left || push.right);
+      r.setSpeedScale(analog ? 100 : r.speedPercent);
+      const drive = analog ? push : sides;
+      r.setDrive(drive.left, drive.right, dt);
       r.setManipulator((a('armUp') ? 1 : 0) - (a('armDown') ? 1 : 0), 0, dt);
     }
     this.elements.update(dt, this.robots);
