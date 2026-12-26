@@ -8,6 +8,8 @@ import { loadKeys, listenKeys } from './game/keymap.js';
 import { applySavedSettings, startSettings, settingsAccess } from './ui/settings.js';
 import { createWorld, FixedClock } from './game/world.js';
 import { buildField } from './game/fieldBuild.js';
+import { startSidebar } from './ui/sidebar.js';
+import { startKeyShow } from './ui/keyshow.js';
 import { CAMERA } from '../config/camera.js';
 import { Cameras } from './game/cameras.js';
 import { Input } from './game/input.js';
@@ -20,6 +22,7 @@ import { startGamepad } from './ui/gamepad.js';
 import { Menus, loadOptions } from './ui/menus.js';
 import { startTuner } from './ui/tuner.js';
 import { Tutorial } from './ui/tutorial.js';
+import { startMentor } from './ui/mentor.js';
 import { TouchControls, wantsTouch } from './ui/touch.js';
 import { startOffline } from './ui/offline.js';
 import { playIntro, shouldPlayIntro } from './ui/intro.js';
@@ -169,6 +172,8 @@ async function main() {
     }
   });
   startSettings();
+  startSidebar();                              // More (top right of Home) -> all settings
+  startKeyShow({ input, match, keys });        // lights up the keys you press
   startOffline();      // the Home screen's "Save for offline" button (nothing is saved unless it is pressed)
   if (location.search.includes('tune')) startTuner();
   if (location.search.includes('debug')) window.__hd = { match, cameras, input, keys, world, RAPIER, get assist() { return assist; } }; // for testing only
@@ -187,6 +192,8 @@ async function main() {
       document.body.classList.add('tutorial');
       document.getElementById('keys-btn').hidden = true;   // the tutorial cards already show the keys
       tutorial = new Tutorial({ input, keys, match, players: Object.keys(match.players).map(Number), onExit: () => { location.hash = ''; location.reload(); } });
+      const mentors = startMentor({ scene, RAPIER, world, makeModel, match, tutorial, cameras, keys });   // the golden guide robot
+      if (window.__hd) Object.assign(window.__hd, { tutorial, mentors });
     }
   } else menus.showHome();
 

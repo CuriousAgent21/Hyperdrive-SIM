@@ -1,0 +1,9 @@
+/* Key display: the keys you are pressing, above the Keys button, in your Squad colour */
+#keyshow { position: fixed; left: 16px; top: 62px; z-index: 3; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
+#keyshow .kline { display: flex; gap: 6px; flex-wrap: wrap; max-width: 300px; }
+#keyshow .kchip { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 10px; font-size: 11px; font-weight: 700;
+  color: inherit; background: rgba(8, 10, 14, .82); border: 2px solid currentColor; box-shadow: 0 0 12px currentColor; transition: opacity .35s; }
+#keyshow .kchip b { font-size: 14px; color: #fff; }
+#keyshow .red { color: #ff5a50; } #keyshow .blue { color: #6f97ff; }
+#keyshow .kchip span { color: #fff; }
+body.tutorial #keyshow, body.touch #keyshow { top: auto; bottom: 110px; left: 16px; }
