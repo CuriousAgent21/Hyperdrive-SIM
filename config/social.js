@@ -5,13 +5,7 @@ export const SHARE = {
   subject: 'Try this robot game, HYPERDRIVE!',                  // the email subject
 };
 
-// Feedback goes into the Google Form "HYPERDRIVE feedback", which fills a Google Sheet.
-// These are public addresses of the form, not passwords.
-export const FORM = {
-  url: 'https://docs.google.com/forms/d/e/1FAIpQLSf1fghivk0WZ-Qzt8HmVi4K2camufZMl13RqbcE9BDI58tN8g/formResponse',
-  rating: 'entry.666913388',     // the "Rating" question (1 to 5)
-  comment: 'entry.2015390726',   // the "Comment" question
-};
+// Feedback is saved in Supabase (supabase/feedback.sql). Read it there: Table Editor -> feedback.
 
 // When the pop-ups appear by themselves (always on the Home screen only).
 export const WHEN = {

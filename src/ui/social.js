@@ -3,7 +3,8 @@
 // The pop-ups also open by themselves, but only on the Home screen: never in the intro, a match or the tutorial.
 
 import './social.css';
-import { SHARE, FORM, WHEN } from '../../config/social.js';
+import { SHARE, WHEN } from '../../config/social.js';
+import { rpc } from './account.js';
 
 const STORE = 'hyperdrive.social.v1';
 const load = () => { try { return JSON.parse(localStorage.getItem(STORE) || '{}'); } catch { return {}; } };
@@ -99,8 +100,8 @@ export function startSocial() {
     send.disabled = true;
     status(feedPop, 'Sending...');
     try {
-      // "no-cors": Google Forms takes the answer but does not let another website read its reply
-      await fetch(FORM.url, { method: 'POST', mode: 'no-cors', body: new URLSearchParams({ [FORM.rating]: String(rating), [FORM.comment]: box.value.trim() }) });
+      // throws if the database did not save it, so "Thank you!" only shows when it really did
+      await rpc('send_feedback', { p_rating: rating, p_comment: box.value.trim() });
       remember({ sent: true });
       box.value = ''; stars(0);
       status(feedPop, 'Thank you!');
