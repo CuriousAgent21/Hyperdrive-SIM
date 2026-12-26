@@ -137,10 +137,11 @@ export function startGamepad({ input, match }) {
   let focus = null, navWait = 0;
   const visibleButtons = () => {
     const side = document.body.classList.contains('side-open') ? document.getElementById('sidebar') : null;
-    const scope = document.getElementById('tapstart') || side || document.querySelector('.screen:not([hidden])') || document.getElementById('tutorial');
+    const pop = document.querySelector('.social-pop:not([hidden])');   // a Share or Feedback pop-up is on top
+    const scope = document.getElementById('tapstart') || pop || side || document.querySelector('.screen:not([hidden])') || document.getElementById('tutorial');
     if (!scope) return [];
     if (scope.id === 'tapstart') return [scope];
-    const extra = !side && scope.id === 'home' ? [document.getElementById('more-btn')] : [];
+    const extra = !side && scope.id === 'home' ? [document.getElementById('more-btn'), ...document.querySelectorAll('#social button')] : [];
     return [...new Set([...scope.querySelectorAll("button"), ...extra])].filter((b) => b && !b.disabled && b.getClientRects().length && !b.closest('[hidden]'));
   };
   const highlight = (b) => { focus?.classList.remove('pad-focus'); focus = b; if (b) { b.classList.add('pad-focus'); b.scrollIntoView({ block: 'nearest' }); } };
@@ -215,7 +216,7 @@ export function startGamepad({ input, match }) {
         if (!dir) navWait = 0;
         const nintendo = padBrand(g.id) === 'switch';          // Nintendo: A (right) confirms, B (bottom) goes back
         if (edge(nintendo ? 1 : 0)) { const t = focus && items.includes(focus) ? focus : items[0]; highlight(t); t?.click(); }
-        if (edge(nintendo ? 0 : 1)) document.getElementById('side-close')?.click();
+        if (edge(nintendo ? 0 : 1)) (document.querySelector('.social-pop:not([hidden]) [data-close]') || document.getElementById('side-close'))?.click();
       }
     });
     skipSpeedLesson();

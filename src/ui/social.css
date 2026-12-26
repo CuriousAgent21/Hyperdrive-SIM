@@ -1,0 +1,24 @@
+/* Share and Feedback: two buttons bottom-right of Home, and their pop-ups */
+#social { position: fixed; right: 12px; bottom: 12px; z-index: 11; display: flex; gap: 8px; }
+#social[hidden], body.side-open #social { display: none; }
+#social .btn { margin: 0; }
+#home { padding-bottom: 72px; }   /* room so the corner buttons do not cover the last Home button */
+
+.social-pop { position: fixed; inset: 0; z-index: 13; display: flex; padding: 12px; overflow: auto; background: rgba(2, 6, 4, 0.82); }
+.social-pop[hidden] { display: none; }
+.social-box { width: min(360px, 100%); margin: auto; padding: 18px; text-align: center; box-sizing: border-box; }
+.social-box h3 { margin: 0 0 8px; color: var(--accent); letter-spacing: .08em; text-transform: uppercase; }
+.social-note { margin: 0 0 10px; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.social-box .btn { width: 100%; margin: 7px auto; padding: 10px 14px; font-size: 15px; }
+.social-box .btn.small { width: auto; font-size: 13px; }
+.social-box .btn[hidden] { display: none; }
+.social-status { min-height: 18px; font-size: 13px; color: var(--accent); overflow-wrap: anywhere; user-select: text; }
+.social-stars button { background: none; border: 0; padding: 4px 6px; font-size: 34px; line-height: 1; color: rgba(255, 255, 255, 0.22); cursor: pointer; }
+.social-stars button.on { color: var(--accent); }
+.social-box textarea { width: 100%; box-sizing: border-box; margin: 10px 0 4px; padding: 9px; font: inherit; font-size: 16px;
+  color: var(--text); background: rgba(0, 0, 0, 0.4); border: 1px solid var(--line); border-radius: 8px; resize: vertical; }
+
+@media (max-width: 700px) {
+  #social { right: 6px; bottom: 6px; gap: 5px; }
+  #social .btn { padding: 8px 9px; font-size: 11px; letter-spacing: .02em; }
+}
