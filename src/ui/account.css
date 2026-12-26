@@ -1,0 +1,6 @@
+/* Sign in button (top-left of Home) and its pop-up. The pop-up reuses the .social-pop look. */
+#account-btn { position: fixed; left: 12px; top: 14px; z-index: 11; margin: 0; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#account-btn[hidden], body.side-open #account-btn { display: none; }
+.acc-form[hidden] { display: none; }
+.acc-form input { width: 100%; box-sizing: border-box; margin: 5px 0; padding: 10px; font: inherit; font-size: 16px;
+  color: var(--text); background: rgba(0, 0, 0, 0.4); border: 1px solid var(--line); border-radius: 8px; }

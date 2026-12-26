@@ -24,7 +24,7 @@ export class Hud {
     for (const b of $('keys-mode').querySelectorAll('button')) b.onclick = () => { this.view = b.dataset.v; this.showKeys(); b.blur(); };
     this.showKeys();
     const toggle = () => $('panel').classList.toggle('hidden-panel');
-    window.addEventListener('keydown', (e) => { if (e.code === 'Tab') { e.preventDefault(); toggle(); } });
+    window.addEventListener('keydown', (e) => { if (e.code === 'Tab' && !e.target.closest?.('input, textarea')) { e.preventDefault(); toggle(); } });
     $('keys-btn').onclick = (e) => { toggle(); e.currentTarget.blur(); };
   }
 
