@@ -8,9 +8,27 @@ import { KEY_LABELS, actionFor } from '../../config/controls.js';
 const STORE = 'hyperdrive.pad.v1';
 // Button numbers of the "standard" layout: 0 bottom face, 1 right face, 2 left face, 3 top face, 4/5 bumpers, 6/7 triggers,
 // 8 select, 9 start, 10/11 stick clicks, 12-15 d-pad. The left stick always drives.
-const DEFAULTS = { armUp: 7, armDown: 6, clawToggle: 0, cargo: 1, hpCore: 2, hpPayload: 3, speedDown: 4, speedUp: 5, starburst: 12, switchCamera: 8 };
+const DEFAULTS = { armUp: 7, armDown: 6, clawToggle: 0, cargo: 1, hpCore: 2, hpPayload: 3, starburst: 12, switchCamera: 8 };
 let map = { ...DEFAULTS };
-try { Object.assign(map, JSON.parse(localStorage.getItem(STORE) || '{}')); } catch { /* defaults */ }
+try {
+  const saved = JSON.parse(localStorage.getItem(STORE) || '{}');
+  for (const a of Object.keys(DEFAULTS)) if (a in saved) map[a] = saved[a];     // old saved speed buttons are dropped
+} catch { /* defaults */ }
+
+// Two players, one pair of Joy-Cons. Chrome joins the left and right Joy-Con into ONE controller,
+// so we cut it in half again: left half = Player 1, right half = Player 2, each held upright.
+//   skip = Skip / Next in the tutorial (the same button does camera or menu in a match)
+const HALVES = [
+  { axes: [0, 1], skip: 8, other: 'switchCamera', stickName: 'L',
+    map: { armUp: 6, armDown: 4, clawToggle: 13, cargo: 14, starburst: 12, hpCore: 15, hpPayload: 10, switchCamera: 8 } },
+  { axes: [2, 3], skip: 9, other: 'menu', stickName: 'R',
+    map: { armUp: 7, armDown: 5, clawToggle: 0, cargo: 1, starburst: 3, hpCore: 2, hpPayload: 11 } },
+];
+const SPLIT = 'hyperdrive.padsplit.v1';
+let splitMode = 'auto';                        // 'auto' (a Joy-Con pair), 'on' (any controller) or 'off'
+try { splitMode = localStorage.getItem(SPLIT) || 'auto'; } catch { /* default */ }
+let splitting = false;                         // true while two players share one controller
+const isPair = (g) => /joy-?con/i.test(g.id) && !/200[67]\)/.test(g.id) && g.axes.length >= 4;   // 2006/2007 = a single Joy-Con
 
 const pads = () => Array.from(navigator.getGamepads ? navigator.getGamepads() : []).filter(Boolean);
 
@@ -47,8 +65,10 @@ export function glyphFor(action, n = 1) {
   const d = device[n];
   if (d === 'keys') return null;           // keyboard: the game already shows key names
   if (d === 'touch') return TOUCH[action] ? `<i class="pad sq">${TOUCH[action]}</i>` : null;
-  if (STICK[action]) return `<i class="pad stick">L</i>${STICK[action]}`;
-  return map[action] == null ? null : buttonPicture(map[action], d);
+  const half = splitting ? HALVES[n - 1] : null;
+  if (STICK[action]) return `<i class="pad stick">${half ? half.stickName : 'L'}</i>${STICK[action]}`;
+  const i = (half ? half.map : map)[action];
+  return i == null ? null : buttonPicture(i, d);
 }
 
 // Words in the tutorial that only make sense for a keyboard
@@ -86,10 +106,14 @@ export function startGamepad({ input, match }) {
   function draw() {
     box.innerHTML = '<div class="optlabel">Controller buttons</div><div class="prow"><span>Drive and turn</span><i class="pad stick">L</i></div>'
       + Object.keys(DEFAULTS).map((a) => `<div class="prow"><span>${KEY_LABELS[a]}</span><button class="btn small" data-a="${a}">${waiting === a ? 'press a button...' : buttonPicture(map[a], brand)}</button></div>`).join('')
-      + '<button class="btn small" data-a="reset">Reset controller buttons</button>';
+      + '<button class="btn small" data-a="reset">Reset controller buttons</button>'
+      + `<div class="prow"><span>2 players share one controller</span><button class="btn small" data-a="split">${{ auto: 'Auto (Joy-Cons)', on: 'On', off: 'Off' }[splitMode]}</button></div>`;
     box.querySelectorAll('button').forEach((b) => {
       b.onclick = () => {
-        if (b.dataset.a === 'reset') { map = { ...DEFAULTS }; try { localStorage.removeItem(STORE); } catch { /* ignore */ } waiting = null; }
+        if (b.dataset.a === 'split') {
+          splitMode = { auto: 'on', on: 'off', off: 'auto' }[splitMode];
+          try { localStorage.setItem(SPLIT, splitMode); } catch { /* not saved */ }
+        } else if (b.dataset.a === 'reset') { map = { ...DEFAULTS }; try { localStorage.removeItem(STORE); } catch { /* ignore */ } waiting = null; }
         else { waiting = b.dataset.a; if (!pads().length) { say('Connect a controller and press any button on it first'); waiting = null; } }
         draw();
       };
@@ -122,15 +146,38 @@ export function startGamepad({ input, match }) {
   const highlight = (b) => { focus?.classList.remove('pad-focus'); focus = b; if (b) { b.classList.add('pad-focus'); b.scrollIntoView({ block: 'nearest' }); } };
 
   let last = performance.now();
+  // one player's buttons in a match. `buttons` says which button does what for this player.
+  function play(n, b, was, ax, ay, buttons, skip, other) {
+    const edge = (i) => b[i] && !was[i];
+    set(actionFor(n, 'forward'), ay < -0.35); set(actionFor(n, 'back'), ay > 0.35);
+    set(actionFor(n, 'turnLeft'), ax < -0.35); set(actionFor(n, 'turnRight'), ax > 0.35);
+    const tutorial = document.getElementById('tutorial').hidden === false;
+    for (const [a, i] of Object.entries(buttons)) {
+      if (i === skip && tutorial) continue;
+      if (a === 'switchCamera') { if (n === 1) set(a, !!b[i]); }
+      else set(actionFor(n, a), !!b[i]);
+    }
+    if (other === 'menu' && !tutorial && edge(skip)) document.getElementById('menu-btn')?.click();
+    if (tutorial && edge(skip)) {                  // Skip / Next (or Skip demo)
+      const demo = document.querySelector(`.mentor-frame.solo:not([hidden]) button, .mentor-frame.p${n}-half:not([hidden]) button`);
+      (demo || document.querySelector('.strategy [data-s="done"]') || document.querySelector(`#tutorial button[data-p="${n}"]`))?.click();
+    }
+  }
+
   function tick(now) {
     const dt = (now - last) / 1000; last = now; navWait -= dt;
     const list = pads();
+    splitting = !!(two() && list.length === 1 && list[0].mapping === 'standard' && (splitMode === 'on' || (splitMode === 'auto' && isPair(list[0]))));
     list.slice(0, 2).forEach((g, k) => {
       const b = g.buttons.map((x) => x.pressed || x.value > 0.4);
       const was = prev[k] || [];
       const edge = (i) => b[i] && !was[i];
       const ax = g.axes[0] || 0, ay = g.axes[1] || 0;
-      if (b.some(Boolean) || Math.hypot(ax, ay) > 0.5) { const br = padBrand(g.id); device[k + 1] = br; if (br !== brand) { brand = br; draw(); } }
+      if (b.some(Boolean) || g.axes.some((v) => Math.abs(v) > 0.5)) {
+        const br = padBrand(g.id);
+        device[k + 1] = br; if (splitting) device[2] = br;
+        if (br !== brand) { brand = br; draw(); }
+      }
       prev[k] = b;
 
       if (waiting) {
@@ -148,16 +195,11 @@ export function startGamepad({ input, match }) {
       const playing = input.enabled && !match.ended && match.players[n];
       if (playing) {
         highlight(null);
-        set(actionFor(n, 'forward'), ay < -0.35); set(actionFor(n, 'back'), ay > 0.35);
-        set(actionFor(n, 'turnLeft'), ax < -0.35); set(actionFor(n, 'turnRight'), ax > 0.35);
-        for (const [a, i] of Object.entries(map)) {
-          if (a === 'switchCamera') { if (k === 0) set(a, !!b[i]); }
-          else set(actionFor(n, a), !!b[i]);
-        }
-        if (edge(9)) document.getElementById('menu-btn')?.click();
-        if (document.getElementById('tutorial').hidden === false && edge(13)) {   // d-pad down = Skip / Next (or Skip demo)
-          const demo = document.querySelector(`.mentor-frame.solo:not([hidden]) button, .mentor-frame.p${n}-half:not([hidden]) button`);
-          (demo || document.querySelector(`#tutorial button[data-p="${n}"]`))?.click();
+        if (splitting) {
+          HALVES.forEach((h, i) => play(i + 1, b, was, g.axes[h.axes[0]] || 0, g.axes[h.axes[1]] || 0, h.map, h.skip, h.other));
+        } else {
+          play(n, b, was, ax, ay, map, 13, null);    // d-pad down = Skip / Next
+          if (edge(9)) document.getElementById('menu-btn')?.click();
         }
       } else if (k === 0) {
         for (const a of [...held]) set(a, false);
@@ -174,8 +216,17 @@ export function startGamepad({ input, match }) {
         if (edge(nintendo ? 0 : 1)) document.getElementById('side-close')?.click();
       }
     });
+    skipSpeedLesson();
     paintLabels();   // tutorial cards and the Keys list follow whatever you are using
     requestAnimationFrame(tick);
+  }
+  // Controllers have no speed buttons, so a controller player moves straight past the Speed lesson
+  function skipSpeedLesson() {
+    for (const card of document.querySelectorAll('#tutorial .tcard')) {
+      const n = card.classList.contains('p2') ? 2 : 1;
+      if (['keys', 'touch'].includes(device[n]) || !/^Speed\b/.test(card.querySelector('.ttitle')?.textContent.trim() || '')) continue;
+      document.querySelector(`#tutorial button[data-p="${n}"]`)?.click();
+    }
   }
   const actionOf = Object.fromEntries(Object.entries(KEY_LABELS).map(([a, l]) => [l, a]));
   // Swap the inside of an element for another version, remembering the keyboard one so it can come back
