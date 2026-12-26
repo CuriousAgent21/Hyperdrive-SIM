@@ -193,12 +193,14 @@ export function startGamepad({ input, match }) {
     }
     for (const t of document.querySelectorAll('.tcard .ttext, .mentor-say')) {
       const n = t.closest('.tcard.p2, .mentor-frame.p2-half') ? 2 : 1;
-      if (t.dataset.words === undefined) t.dataset.words = t.textContent;
+      if (!t.textContent) continue;
+      if (t.textContent !== t.dataset.said) t.dataset.words = t.textContent;   // new words (the mentor reuses one box)
       const from = t.dataset.words;
       let to = adapt(from, device[n]);
       const g = device[n] !== 'keys' && glyphFor('hpCore', n);
       if (g) to = to.replace(/Use .+? to get a fresh CORE/, `Use ${g.replace(/<[^>]+>/g, '')} to get a fresh CORE`);
       if (t.textContent !== to) t.textContent = to;
+      t.dataset.said = to;
     }
   }
   requestAnimationFrame(tick);
