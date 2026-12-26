@@ -20,6 +20,9 @@ export const BOT = {
   clearance: 0.02,             // m, how far above the pole top the ring's bottom is held when placing
   autoHumanPlayer: true,       // the Human Player of a Squad with a person on it also works by itself (CORE when it runs low, Payload for the bot)
   autoPayloadForPlayers: true, // ...and loads the Payload on YOUR robot when it waits still, fully inside the Source Zone (F still works too)
+  playerPayloadWait: 0.3,      // s your robot must stand still in the Source Zone before the Payload goes into the Cargo Bay
+  playerCoreEvery: 1.0,        // s, how often your Human Player looks and adds a CORE if one is needed...
+  playerCoreBusy: 3,           // ...with this many of your CORE already loose on the field it keeps 1 ready in the Source Zone, otherwise 2
   slowNearRobots: true,        // bots slow down when another robot is right ahead, so they never ram it
   payloadLastStart: 40,        // s left: a bot does not start a Payload run after this (a run takes about 30 s)
   payloadWaitSeconds: 45,      // s a bot spends driving to its Source Zone and waiting for the Payload before it gives up (was 14, then 25: the way round the Space Station and the other bots takes about 25 s)

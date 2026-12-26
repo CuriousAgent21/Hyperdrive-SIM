@@ -124,13 +124,13 @@ export class Match {
   }
 
   hpPayload(squad) {
-    // Load straight onto a robot that is in the Source Zone, otherwise put it on the Source Zone floor.
-    const mine = this.robots.filter((r) => r.squad === squad);
-    const pick = this.elements.payloads.find((p) => p.squad === squad && p.state === 'reserve');
-    if (!pick) return;
-    const robotInZone = mine.find((r) => !r.cargo && r.footprint().every((q) => inSourceZone(squad, q.x, q.z)));
-    if (robotInZone) { robotInZone.loadCargo(pick); this.say(`Payload loaded onto ${robotInZone.name}.`, squad); return; }
-    if (!this.elements.hpPlacePayload(pick)) this.say('No room in the Source Zone for the Payload.', squad);
+    // The Payload only ever goes INTO a Cargo Bay (never onto the floor, where it gets in the way).
+    const mine = this.robots.filter((r) => r.squad === squad && !r.bot);
+    const need = mine.filter((r) => !r.cargo && r.payload?.state === 'reserve');
+    if (!need.length) return;
+    const robot = need.find((r) => r.footprint().every((q) => inSourceZone(squad, q.x, q.z)));
+    if (robot) { robot.loadCargo(robot.payload); this.say(`Payload loaded onto ${robot.name}.`, squad); return; }
+    this.say('Drive fully into your Source Zone and stop: the Payload loads into your Cargo Bay by itself.', squad);
   }
 
   pressStarburst(squad, who = '') {
@@ -183,7 +183,7 @@ export class Match {
       // Payload into a robot waiting in the Source Zone: a bot that asked for it, or (if allowed) a robot a person drives
       for (const r of this.robots) {
         if (r.squad !== sq || r.cargo || r.payload?.state !== 'reserve') continue;
-        const waiting = r.bot ? r.bot.state === 'getPayload' : (BOT.autoPayloadForPlayers && r.waitInSource > 1.5);
+        const waiting = r.bot ? r.bot.state === 'getPayload' : (BOT.autoPayloadForPlayers && r.waitInSource > BOT.playerPayloadWait);
         if (!waiting) continue;
         if (r.footprint().every((q) => inSourceZone(sq, q.x, q.z)) && Math.hypot(r.body.linvel().x, r.body.linvel().z) < 0.05) { r.loadCargo(r.payload); if (!r.bot) this.say(`Payload loaded onto ${r.name}.`, sq); }
       }
@@ -191,11 +191,14 @@ export class Match {
       // the STARBURST button is still pressed by a person on a person's Squad (that is their strategy choice)
       if (!human && !this.starburst[sq].active && s.payloadScored && s.coresScored >= starburstThreshold(true)) this.pressStarburst(sq, `${sq} Human Player`);
       this.hpClock[sq] += dt;
-      if (this.hpClock[sq] < BOT.humanPlayerEvery) continue;
+      if (this.hpClock[sq] < (human ? BOT.playerCoreEvery : BOT.humanPlayerEvery)) continue;
       this.hpClock[sq] = 0;
       const lying = this.elements.rings.filter((g) => g.squad === sq && g.state === 'floor' && inSourceZone(sq, g.body.translation().x, g.body.translation().z)).length;
       const robotIn = this.robots.some((r) => r.squad === sq && anyInside(r.footprint(), (x, z) => inSourceZone(sq, x, z)));
-      if (lying < BOT.humanPlayerKeep && !robotIn) this.elements.hpPlaceCore(sq);
+      // your Human Player watches the game: with few CORE left out on the field it keeps one more ready
+      const loose = this.elements.rings.filter((g) => g.squad === sq && g.kind !== 'gold' && g.state === 'floor' && !poleOfRing(g, this.elements.poles)).length;
+      const keep = !human ? BOT.humanPlayerKeep : loose >= BOT.playerCoreBusy ? 1 : 2;
+      if (lying < keep && !robotIn) this.elements.hpPlaceCore(sq);
     }
   }
 

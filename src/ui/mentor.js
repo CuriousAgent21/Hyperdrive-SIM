@@ -19,7 +19,6 @@ const LESSONS = {
   'Arm': { say: 'Arm up, then arm down.', moves: [['armUp', 1.3], ['armDown', 1.3]] },
   'Claw': { say: 'One key closes the claw and opens it again.', moves: [['clawToggle', 1], ['clawToggle', 1]] },
   'Speed': { say: 'Slower is more exact. Faster crosses the field.', moves: [['speedDown', 1], ['speedUp', 1]] },
-  'Human Player': { say: 'Ask your Human Player for a CORE, or for your Payload.', moves: [['hpCore', 1.2], ['hpPayload', 1.2]] },
   'Cargo Bay': { say: 'This tips the Payload out of the back.', moves: [['cargo', 1.4]] },
   'Challenge: pick up a CORE': { say: 'Arm low, CORE between the fingers, close, lift. Watch.', auto: 'pick' },
   'Challenge: score a CORE': { say: 'Now onto a pole in our colour, and let go.', auto: 'score' },
