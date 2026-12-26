@@ -50,8 +50,9 @@ const OPT_GROUPS = [['opt-setup', 'setup'], ['opt-setup2', 'setup'], ['opt-devic
 const hintFor = (key, v) => HINTS[key === 'device' || key === 'easy' ? `${key}:${v}` : v];
 
 export class Menus {
-  constructor({ keysets, activeSet, input, onPlay, onAgain, onKeysChanged, onHome, onScreen }) {
+  constructor({ keysets, activeSet, input, onPlay, onAgain, onKeysChanged, onHome, onScreen, onShow }) {
     this.onScreen = onScreen;
+    this.onShow = onShow;
     this.keysets = keysets; this.mapSet = activeSet; this.activeSet = activeSet; this.input = input;
     this.onKeysChanged = onKeysChanged;
     this.options = loadOptions();
@@ -89,6 +90,7 @@ export class Menus {
     for (const id of ['home', 'mappingscreen', 'over']) $(id).hidden = id !== which;
     this.input.enabled = which === null;
     this.onScreen?.(which === null);   // true = the match is being played
+    this.onShow?.(which);              // the music needs to know which screen is up
     $('end-btn').hidden = which !== null;   // End game is only shown while playing
   }
   showHome() { this.stopCapture(); this.show('home'); $('menu-btn').hidden = true; }

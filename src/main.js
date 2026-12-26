@@ -25,6 +25,7 @@ import { Tutorial } from './ui/tutorial.js';
 import { startMentor } from './ui/mentor.js';
 import { TouchControls, wantsTouch } from './ui/touch.js';
 import { startOffline } from './ui/offline.js';
+import { startMusic } from './ui/music.js';
 import { playIntro, shouldPlayIntro } from './ui/intro.js';
 import { DEVICES } from '../config/device.js';
 import { EASY } from '../config/easy.js';
@@ -136,8 +137,10 @@ async function main() {
   document.getElementById('testbadge').hidden = !testMode;
   const restart = (opts) => { location.hash = '#play'; location.reload(); void opts; };
   let paused = true;
+  const music = startMusic();
   const menus = new Menus({
     keysets, activeSet, input,
+    onShow: music,
     onPlay: (opts) => {
       if (tut || opts.setup !== options.setup || opts.mode !== options.mode || opts.easy !== options.easy || opts.device !== options.device || opts.difficulty !== options.difficulty || opts.testMode !== options.testMode || match.ended) return restart(opts);
       if (!match.started) match.start();

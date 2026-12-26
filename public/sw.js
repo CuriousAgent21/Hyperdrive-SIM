@@ -26,7 +26,18 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   event.respondWith((async () => {
     const hit = await caches.match(event.request, { ignoreSearch: true, ignoreVary: true });   // ?debug, ?tune and #play still find index.html
-    if (hit) return hit;
+    if (hit) {
+      // Safari asks for music in pieces ("Range"), so cut that piece out of the saved file.
+      const range = /bytes=(\d+)-(\d*)/.exec(event.request.headers.get('range') || '');
+      if (!range) return hit;
+      const data = await hit.arrayBuffer();
+      const start = Number(range[1]);
+      const end = range[2] ? Math.min(Number(range[2]), data.byteLength - 1) : data.byteLength - 1;
+      return new Response(data.slice(start, end + 1), { status: 206, headers: {
+        'Content-Type': hit.headers.get('Content-Type') || 'audio/mpeg',
+        'Content-Range': `bytes ${start}-${end}/${data.byteLength}`,
+      } });
+    }
     try { return await fetch(event.request); }
     catch (e) { if (event.request.mode === 'navigate') { const home = await caches.match('./'); if (home) return home; } throw e; }
   })());
