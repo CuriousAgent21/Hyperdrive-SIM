@@ -2,7 +2,7 @@
 // Home screen music and the small player card in the bottom-right corner.
 // Browsers block sound until the person clicks, taps or presses a key, so we try again on the first one.
 
-import { HOME_TRACKS, MUSIC } from '../../config/music.js';
+import { HOME_TRACKS, MATCH_TRACK, MUSIC } from '../../config/music.js';
 
 const STORE = 'hyperdrive.music.v1';
 
@@ -27,8 +27,17 @@ export function startMusic() {
   audio.volume = Number(slider.value);
   audio.muted = !!saved.muted;
 
+  const match = new Audio(MATCH_TRACK);
+  match.loop = true;
+  match.volume = MUSIC.matchVolume;
+  match.muted = audio.muted;
+
   const onMenus = () => screen === 'home' || screen === 'mappingscreen';
-  const play = () => { if (wanted && onMenus() && audio.paused) audio.play().catch(() => { /* blocked until the first click */ }); };
+  const start = (a) => { if (a.paused) a.play().catch(() => { /* blocked until the first click, or no file */ }); };
+  const play = () => {
+    if (screen === null) start(match);
+    else if (wanted && onMenus()) start(audio);
+  };
   const draw = () => {
     playBtn.textContent = audio.paused ? '\u25B6' : '\u275A\u275A';
     muteBtn.textContent = audio.muted ? '\u{1F507}' : '\u{1F50A}';
@@ -44,7 +53,7 @@ export function startMusic() {
   };
 
   playBtn.onclick = () => { wanted = audio.paused; if (wanted) play(); else audio.pause(); };
-  muteBtn.onclick = () => { audio.muted = !audio.muted; save(); draw(); };
+  muteBtn.onclick = () => { audio.muted = !audio.muted; match.muted = audio.muted; save(); draw(); };
   slider.oninput = () => { audio.volume = Number(slider.value); save(); };
   for (const [id, step] of [['music-prev', -1], ['music-next', 1]]) {
     $(id).hidden = HOME_TRACKS.length < 2;     // skip buttons appear once there are two or more songs
@@ -61,6 +70,9 @@ export function startMusic() {
   return (which) => {
     screen = which;
     card.hidden = which !== 'home';
-    if (onMenus()) play(); else audio.pause();
+    if (which !== null) match.pause();
+    if (!onMenus()) audio.pause();
+    if (which === 'over') match.currentTime = 0;   // the next match starts the song from the beginning
+    play();
   };
 }

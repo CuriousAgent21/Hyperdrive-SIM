@@ -161,6 +161,8 @@ Each foul gives points to the other Squad: Minor 3, Major 15. The exact rule the
 ## Music
 The Home screen plays `public/music/home-lofi.mp3` with a small player in the bottom-right corner (play/pause, mute, volume; skip buttons appear when there are two or more songs). Song list and volume: `config/music.js`. Sound starts after the first click, tap or key press.
 
+During a match one song loops quietly: put your own copy at `public/music/local/match.mp3`. That folder is not uploaded to GitHub, so the online game has no match music. A local `npm run build` does copy it into `dist/`, so don't publish that folder by hand.
+
 ## Offline (no internet)
 `npm run build` also writes `dist/precache.json`, and `public/sw.js` (a service worker) saves all game files in the browser **only when the person presses the Home screen's "Save for offline" button** (it can be pressed again to remove the copy). After that it runs with no internet. Works on the Netlify link or any https/localhost address of the built game (not `npm run dev`). Each new build downloads a fresh copy on the next online visit.
 

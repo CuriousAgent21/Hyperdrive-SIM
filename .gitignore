@@ -3,3 +3,6 @@ dist/
 .DS_Store
 *.log
 *.tmp.mjs
+
+# songs you own that must stay on your computer only
+public/music/local/
