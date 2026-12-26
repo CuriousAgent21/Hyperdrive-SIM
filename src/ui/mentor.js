@@ -55,7 +55,7 @@ export function startMentor({ scene, RAPIER, world, makeModel, match, tutorial, 
 
   const showKeys = (m, actions) => {
     const html = actions.map((a) => {
-      const pad = window.hdPadGlyph?.(a);
+      const pad = window.hdPadGlyph?.(a, m.p.n);
       return `<div><b>${pad ?? keyName(keys[actionFor(m.p.n, a)])}</b>${KEY_LABELS[a]}</div>`;
     }).join('');
     if (html !== m.keys) { m.keys = html; m.frame.querySelector('.mentor-keys').innerHTML = html; }

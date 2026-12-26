@@ -67,7 +67,7 @@ export class Tutorial {
 
   // ----- helpers -----
   // {action} in a step's text turns into that player's key, e.g. {hpCore} -> R (or whatever they set)
-  #words(text, p) { return esc(text).replace(/\{(\w+)\}/g, (_, a) => window.hdPadGlyph?.(a) ?? esc(keyName(this.#code(p, a)))); }
+  #words(text, p) { return esc(text).replace(/\{(\w+)\}/g, (_, a) => window.hdPadGlyph?.(a, p.n) ?? esc(keyName(this.#code(p, a)))); }
   #code(p, a) { return this.keys[actionFor(p.n, a)]; }
   #enter(p, i) {
     p.step = i; p.flash = 0; p.base = null;
