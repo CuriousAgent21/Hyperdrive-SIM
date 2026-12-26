@@ -28,6 +28,8 @@ import { startOffline } from './ui/offline.js';
 import { startMusic } from './ui/music.js';
 import { startSocial } from './ui/social.js';
 import { startAccount } from './ui/account.js';
+import { startShards } from './ui/shards.js';
+import { matchFacts } from './game/rewards.js';
 import { playIntro, shouldPlayIntro } from './ui/intro.js';
 import { DEVICES } from '../config/device.js';
 import { EASY } from '../config/easy.js';
@@ -142,9 +144,10 @@ async function main() {
   const music = startMusic();
   const social = startSocial();   // the Share and Feedback buttons and pop-ups
   const account = startAccount(); // sign in with email, or play as a guest
+  const shards = startShards();   // Shards and ranking points (config/rewards.js)
   const menus = new Menus({
     keysets, activeSet, input,
-    onShow: (which) => { music(which); account.screen(which); social.screen(which); },
+    onShow: (which) => { music(which); account.screen(which); social.screen(which); shards.screen(which); },
     onPlay: (opts) => {
       if (tut || opts.setup !== options.setup || opts.mode !== options.mode || opts.easy !== options.easy || opts.device !== options.device || opts.difficulty !== options.difficulty || opts.testMode !== options.testMode || match.ended) return restart(opts);
       if (!match.started) match.start();
@@ -226,6 +229,7 @@ async function main() {
     hud.update({ cameraMode: cameras.mode, match });
     if (match.ended && !overShown) {
       overShown = true; paused = true; menus.showOver(match);
+      shards.matchFinished(testMode ? null : matchFacts(match, { setup: options.setup, difficulty: options.difficulty, assist: easy }));
       // a full match that somebody played (not the tutorial, "Watch bots" or End game)
       if (!tut && !match.endedEarly && Object.keys(match.players).length) {
         social.matchFinished();
