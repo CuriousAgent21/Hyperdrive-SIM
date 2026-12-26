@@ -141,7 +141,7 @@ export function startGamepad({ input, match }) {
     const scope = document.getElementById('tapstart') || pop || side || document.querySelector('.screen:not([hidden])') || document.getElementById('tutorial');
     if (!scope) return [];
     if (scope.id === 'tapstart') return [scope];
-    const extra = !side && scope.id === 'home' ? [document.getElementById('more-btn'), ...document.querySelectorAll('#social button')] : [];
+    const extra = !side && scope.id === 'home' ? [document.getElementById('more-btn'), ...document.querySelectorAll('#social button, #account-btn')] : [];
     return [...new Set([...scope.querySelectorAll("button"), ...extra])].filter((b) => b && !b.disabled && b.getClientRects().length && !b.closest('[hidden]'));
   };
   const highlight = (b) => { focus?.classList.remove('pad-focus'); focus = b; if (b) { b.classList.add('pad-focus'); b.scrollIntoView({ block: 'nearest' }); } };
