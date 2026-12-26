@@ -1,5 +1,5 @@
 {
-  "name": "hyperdrive-sim",
+  "name": "play",
   "compatibility_date": "2026-12-18",
   "build": {
     "command": "npm run build"
