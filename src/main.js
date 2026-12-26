@@ -18,6 +18,7 @@ import { Match } from './game/match.js';
 import { setBotLevel } from '../config/bots.js';
 import { makeSpaceBackground, makeStarfield } from './game/starfield.js';
 import { Hud } from './ui/hud.js';
+import { startGamepad } from './ui/gamepad.js';
 import { Menus, loadOptions } from './ui/menus.js';
 import { startTuner } from './ui/tuner.js';
 import { Tutorial } from './ui/tutorial.js';
@@ -182,6 +183,7 @@ async function main() {
   loader.hide();
   const touch = wantsTouch() ? new TouchControls(input) : null;
   if (touch) document.body.classList.add('touch');   // on-screen buttons on phones and iPads (or add ?touch to the address)
+  startGamepad({ input, match });                    // game controllers
   let tutorial = null;
   if (autoPlay) {
     match.start(); paused = false; menus.showPlaying();
