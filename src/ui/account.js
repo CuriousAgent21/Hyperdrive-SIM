@@ -58,6 +58,11 @@ function readEmailLink() {
   return { type, session: { access_token: p.get('access_token'), refresh_token: p.get('refresh_token'), expires_in: Number(p.get('expires_in')) || 3600 } };
 }
 
+// For the leaderboard and Shards: call a database function, as yourself if you are signed in.
+export const signedIn = () => !!saved.session;
+export async function rpc(fn, body) { return api(`/rest/v1/rpc/${fn}`, { token: await token(), body }); }
+const changed = () => window.dispatchEvent(new Event('hd-account'));   // tells them you signed in or out
+
 export function startAccount() {
   let link = readEmailLink();
   const bar = document.createElement('button');
@@ -103,7 +108,7 @@ export function startAccount() {
     form.hidden = signedIn || resetting;
     $('.acc-out').hidden = !signedIn || resetting;
     $('[data-close]').textContent = signedIn || resetting ? 'Close' : 'Play as guest';
-    $('.social-note').textContent = signedIn ? 'Loading your matches...' : 'Sign in to save your matches and best score. Your email is only used for signing in.';
+    $('.social-note').textContent = signedIn ? 'Loading your matches...' : 'Sign in to save your matches and best score. Your player name shows on the leaderboard; your email is only used for signing in.';
     if (resetting) {
       $('.acc-title').textContent = 'Set a new password';
       $('.social-note').textContent = 'Type the password you want to use from now on.';
@@ -128,6 +133,7 @@ export function startAccount() {
     remember({ chosen: true, name: playerName });
     paint(); bar.focus(); status('You are signed in.');
     await loadPlayer(playerName);
+    changed();
   }
 
   const open = () => {
@@ -208,7 +214,7 @@ export function startAccount() {
   $('.acc-out').onclick = async () => {
     try { await api('/auth/v1/logout?scope=local', { method: 'POST', token: await token() }); } catch { /* sign out here anyway */ }
     remember({ session: null, name: null });
-    status('Signed out.'); paint();
+    status('Signed out.'); paint(); changed();
   };
 
   // wake-up call for the database (guests too); a failure does not matter

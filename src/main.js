@@ -29,6 +29,7 @@ import { startMusic } from './ui/music.js';
 import { startSocial } from './ui/social.js';
 import { startAccount } from './ui/account.js';
 import { startShards } from './ui/shards.js';
+import { startBoard } from './ui/board.js';
 import { matchFacts } from './game/rewards.js';
 import { playIntro, shouldPlayIntro } from './ui/intro.js';
 import { DEVICES } from '../config/device.js';
@@ -145,9 +146,10 @@ async function main() {
   const social = startSocial();   // the Share and Feedback buttons and pop-ups
   const account = startAccount(); // sign in with email, or play as a guest
   const shards = startShards();   // Shards and ranking points (config/rewards.js)
+  const board = startBoard();     // the leaderboard button (under Sign in)
   const menus = new Menus({
     keysets, activeSet, input,
-    onShow: (which) => { music(which); account.screen(which); social.screen(which); shards.screen(which); },
+    onShow: (which) => { music(which); account.screen(which); social.screen(which); shards.screen(which); board.screen(which); },
     onPlay: (opts) => {
       if (tut || opts.setup !== options.setup || opts.mode !== options.mode || opts.easy !== options.easy || opts.device !== options.device || opts.difficulty !== options.difficulty || opts.testMode !== options.testMode || match.ended) return restart(opts);
       if (!match.started) match.start();
