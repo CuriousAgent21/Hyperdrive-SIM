@@ -21,6 +21,7 @@ import { Hud } from './ui/hud.js';
 import { Menus, loadOptions } from './ui/menus.js';
 import { startTuner } from './ui/tuner.js';
 import { Tutorial } from './ui/tutorial.js';
+import { startMentor } from './ui/mentor.js';
 import { TouchControls, wantsTouch } from './ui/touch.js';
 import { startOffline } from './ui/offline.js';
 import { playIntro, shouldPlayIntro } from './ui/intro.js';
@@ -189,6 +190,8 @@ async function main() {
       document.body.classList.add('tutorial');
       document.getElementById('keys-btn').hidden = true;   // the tutorial cards already show the keys
       tutorial = new Tutorial({ input, keys, match, players: Object.keys(match.players).map(Number), onExit: () => { location.hash = ''; location.reload(); } });
+      const mentors = startMentor({ scene, RAPIER, world, makeModel, match, tutorial, cameras, keys });   // the golden guide robot
+      if (window.__hd) Object.assign(window.__hd, { tutorial, mentors });
     }
   } else menus.showHome();
 
