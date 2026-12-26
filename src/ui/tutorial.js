@@ -9,6 +9,8 @@
 import { actionFor, KEY_LABELS } from '../../config/controls.js';
 import { POINTS, STARBURST } from '../../config/rules.js';
 import { keyName } from '../game/keymap.js';
+import { showStrategy } from './strategy.js';
+import { inDropZone } from '../game/geometry.js';
 
 // One step = one thing to learn. keys: what the player must press.
 //   hold: seconds the key must be held (driving, turning, arm)   taps: how many times it must be pressed
@@ -34,6 +36,10 @@ const STEPS = [
     check: (c) => !!c.robot.claw.held },
   { title: 'Challenge: score a CORE', challenge: true, text: 'Carry it to a pole in your colour, raise the arm to about 45-50 degrees, line the hole up over the pole, open the claw, then back away. It scores when it slides down the pole.',
     check: (c) => c.match.score[c.robot.squad].coresScored > c.base },
+  { title: 'Challenge: score the Payload', challenge: true, text: 'Drive fully into your Source Zone and stop, so the Payload goes into your Cargo Bay. Then reverse into your Drop Zone (the triangle corner) and press the cargo control to tip it out.',
+    check: (c) => { const q = c.robot.payload, t = q.body.translation(); return q.state === 'floor' && inDropZone(c.robot.squad, t.x, t.z); } },
+  { title: 'Challenge: climb the Space Station', challenge: true, text: 'In the last 30 seconds of a match, drive up a ramp of your Space Station and stop near the middle so it stays level.',
+    check: (c) => c.match.elements.stations[c.robot.squad].supported(c.robot) },
 ];
 
 const PLAN = [
@@ -85,7 +91,12 @@ export class Tutorial {
     if (p.step + 1 >= STEPS.length) { p.done = true; this.#render(p); this.#maybePlan(); return; }
     this.#enter(p, p.step + 1);
   }
-  #maybePlan() { if (!this.planShown && this.ps.every((q) => q.done)) this.#showPlan(); }
+  // when everyone has finished: first the top-view match plan (it can be skipped), then the written plan
+  #maybePlan() {
+    if (this.planShown || !this.ps.every((q) => q.done)) return;
+    this.planShown = true;
+    this.strategy = showStrategy(this.root, () => this.#showPlan());
+  }
 
   // ----- events -----
   onAction(action) {
