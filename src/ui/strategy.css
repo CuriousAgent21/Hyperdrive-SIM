@@ -1,0 +1,10 @@
+/* The top-view "how to play a match" demo at the end of the tutorial */
+.strategy { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: rgba(2, 8, 4, .96); pointer-events: auto; padding: 10px; }
+.strategy-top { display: flex; gap: 18px; align-items: baseline; flex-wrap: wrap; justify-content: center; }
+.strategy-time { font: 800 34px/1 monospace; color: #39ff14; }
+.strategy-time.last { color: #ff5a4d; }
+.strategy-now { font-weight: 800; font-size: 16px; color: #eaffe6; min-height: 20px; }
+.strategy canvas { width: min(92vw, 70vh); height: min(92vw, 70vh); border: 2px solid #39ff14; border-radius: 10px; }
+.strategy-key { display: flex; gap: 16px; font-size: 13px; color: #cfe8c8; }
+.strategy-key i { display: inline-block; width: 12px; height: 12px; background: #d7332b; border: 3px solid #fff; border-radius: 3px; vertical-align: -3px; margin-right: 5px; }
+.strategy-key i.mate { border-color: #ffc933; }

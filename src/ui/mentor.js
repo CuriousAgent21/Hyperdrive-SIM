@@ -8,6 +8,7 @@ import { keyName } from '../game/keymap.js';
 import { Robot } from '../game/robot.js';
 import { Claw } from '../game/claw.js';
 import { Bot } from '../game/bot.js';
+import { inSourceZone, inDropZone } from '../game/geometry.js';
 
 const GOLD = 0xffc933;
 
@@ -23,6 +24,8 @@ const LESSONS = {
   'Cargo Bay': { say: 'This tips the Payload out of the back.', moves: [['cargo', 1.4]] },
   'Challenge: pick up a CORE': { say: 'Arm low, CORE between the fingers, close, lift. Watch.', auto: 'pick' },
   'Challenge: score a CORE': { say: 'Now onto a pole in our colour, and let go.', auto: 'score' },
+  'Challenge: score the Payload': { say: 'Payload from the Source Zone, then back into the Drop Zone and tip it out.', auto: 'payload' },
+  'Challenge: climb the Space Station': { say: 'Up the ramp, and stop in the middle.', auto: 'climb' },
 };
 
 function paintGold(robot) {
@@ -36,6 +39,9 @@ export function startMentor({ scene, RAPIER, world, makeModel, match, tutorial, 
   let extraStep = [];                     // functions run before each physics step while a demo is on
   const origStep = match.step.bind(match);
   match.step = (dt) => { for (const f of extraStep) f(dt); origStep(dt); };
+  // the Space Station must feel the mentor's weight too, so it tips like it would for any robot
+  const origUpdate = match.elements.update.bind(match.elements);
+  match.elements.update = (dt, robots) => origUpdate(dt, [...robots, ...mentors.filter((m) => m.lesson?.auto === 'climb').map((m) => m.robot)]);
 
   tutorial.ps.forEach((p, index) => {
     const squad = p.robot.squad;
@@ -43,6 +49,7 @@ export function startMentor({ scene, RAPIER, world, makeModel, match, tutorial, 
     robot.claw = new Claw({ robot, elements: match.elements });
     robot.setSpeedScale(60);
     paintGold(robot);
+    robot.payload = match.elements.addPayload(squad, robot.id);
 
     const frame = Object.assign(document.createElement('div'), { className: `mentor-frame ${tutorial.ps.length > 1 ? `p${p.n}-half` : 'solo'}`, hidden: true });
     frame.innerHTML = '<div class="mentor-ui"><div class="mentor-keys"></div><div class="mentor-say"></div><button class="btn small">Skip demo</button></div>';
@@ -69,12 +76,35 @@ export function startMentor({ scene, RAPIER, world, makeModel, match, tutorial, 
     m.frame.querySelector('.mentor-say').textContent = lesson.say;
     cameras.players[m.index] = m.robot;                // the camera flies over to the mentor
     if (lesson.auto) {
-      if (!m.robot.claw.held) match.elements.hpPlaceCore(m.robot.squad);
+      if ((lesson.auto === 'pick' || lesson.auto === 'score') && !m.robot.claw.held) match.elements.hpPlaceCore(m.robot.squad);
       m.bot = new Bot(m.robot, match);
       m.robot.setSpeedScale(70);
       if (lesson.auto === 'score' && m.robot.claw.held) m.bot.set('lift', m.robot.claw.held);
+      if (lesson.auto === 'payload' || lesson.auto === 'climb') {
+        if (m.robot.claw.held) m.robot.claw.release();
+        home(m);
+        m.robot.setSpeedScale(90);
+        m.bot.keepingAway = () => false;                 // the clock stands still, so do not wait for LEVEL UP
+        m.bot.set(lesson.auto === 'payload' ? 'getPayload' : 'dock', null);
+      }
     }
     extraStep.push(m.stepFn);
+  }
+
+  // put the mentor back where it started, out of everybody's way
+  function home(m) {
+    const { x, z, yaw } = m.robot.start;
+    m.robot.body.setTranslation({ x, y: m.robot.centreY + 0.001, z }, true);
+    m.robot.body.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, true);
+    m.robot.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    m.robot.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+  }
+
+  // take the mentor's Payload off the field again, so the Drop Zone is free for yours
+  function putAwayPayload(m) {
+    const q = m.robot.payload;
+    m.robot.cargo = null; m.robot.cargoMove = 0; m.robot.cargoTilt = 0;
+    q.state = 'reserve'; q.body.setEnabled(false); q.mesh.visible = false; q.fromCargo = false;
   }
 
   function finish(m) {
@@ -84,6 +114,8 @@ export function startMentor({ scene, RAPIER, world, makeModel, match, tutorial, 
     m.robot.setDrive(0, 0, 1 / 60);
     m.robot.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     m.robot.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    if (m.lesson.auto === 'payload') putAwayPayload(m);
+    if (m.lesson.auto === 'payload' || m.lesson.auto === 'climb') home(m);
     m.lesson = null; m.bot = null;
     m.p.demo = false;
     m.p.el.classList.remove('mentor-hidden');
@@ -109,10 +141,17 @@ export function startMentor({ scene, RAPIER, world, makeModel, match, tutorial, 
       if (r.clawTargetDeg !== clawBefore) m.clawFlash = 0.6;
       if (m.clawFlash > 0) { m.clawFlash -= dt; on.push('clawToggle'); }
       showKeys(m, on);
+      // the Payload goes into the Cargo Bay once the mentor stands in the Source Zone (the Human Player's job)
+      if (b.state === 'getPayload' && !r.cargo && r.footprint().every((q) => inSourceZone(r.squad, q.x, q.z))) r.loadCargo(r.payload);
+      if (r.cargoMove) on.push('cargo');
+      const t = r.payload.body.translation();
+      const delivered = L.auto === 'payload' && r.payload.state === 'floor' && inDropZone(r.squad, t.x, t.z) && b.state === 'dumpWait' && b.t > 1;
+      const climbed = L.auto === 'climb' && b.state === 'docked' && b.t > 2;
+      if (delivered || climbed) m.done = Math.max(m.done, 0.01);
       const picked = L.auto === 'pick' && r.claw.held && b.state !== 'grip' && r.armDeg > 20;
       const scored = L.auto === 'score' && (b.state === 'backoff');
       if (picked || scored || m.done) m.done += dt;
-      if (m.done > 1.2 || m.age > 40) finish(m);
+      if (m.done > 1.2 || m.age > (L.auto === 'payload' || L.auto === 'climb' ? 100 : 40)) finish(m);
       return;
     }
     const move = L.moves[m.move];
