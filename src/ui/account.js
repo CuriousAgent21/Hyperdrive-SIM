@@ -46,7 +46,20 @@ async function token() {
   return saved.session.access;
 }
 
+// A link in our emails opens the game with the details after "#". Read them once, then clean the address bar.
+function readEmailLink() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  const type = p.get('type');
+  const failed = p.get('error_description');
+  const good = p.get('access_token') && (type === 'recovery' || type === 'signup');
+  if (!failed && !good) return null;                        // a normal visit, or #play / #tutorial1
+  history.replaceState(null, '', location.pathname + location.search);
+  if (failed) return { error: 'That email link did not work (' + failed + '). Ask for a new one.' };
+  return { type, session: { access_token: p.get('access_token'), refresh_token: p.get('refresh_token'), expires_in: Number(p.get('expires_in')) || 3600 } };
+}
+
 export function startAccount() {
+  let link = readEmailLink();
   const bar = document.createElement('button');
   bar.id = 'account-btn';
   bar.className = 'btn small';
@@ -64,6 +77,11 @@ export function startAccount() {
       <input name="password" type="password" required minlength="6" placeholder="Password (6 or more)" autocomplete="current-password">
       <button class="btn primary" value="in">Sign in</button>
       <button class="btn" value="up">Create account</button>
+      <button type="button" class="acc-forgot">Forgot password?</button>
+    </form>
+    <form class="acc-new">
+      <input name="password" type="password" required minlength="6" placeholder="New password (6 or more)" autocomplete="new-password">
+      <button class="btn primary">Save new password</button>
     </form>
     <button class="btn acc-out">Sign out</button>
     <div class="social-status" aria-live="polite"></div>
@@ -78,12 +96,18 @@ export function startAccount() {
 
   const paint = () => {
     const signedIn = !!saved.session;
+    const resetting = link?.type === 'recovery';
+    $('.acc-new').hidden = !resetting;
     bar.textContent = signedIn ? (saved.name || 'My account') : 'Guest \u00b7 Sign in';
     $('.acc-title').textContent = signedIn ? (saved.name || 'My account') : 'Sign in';
-    form.hidden = signedIn;
-    $('.acc-out').hidden = !signedIn;
-    $('[data-close]').textContent = signedIn ? 'Close' : 'Play as guest';
+    form.hidden = signedIn || resetting;
+    $('.acc-out').hidden = !signedIn || resetting;
+    $('[data-close]').textContent = signedIn || resetting ? 'Close' : 'Play as guest';
     $('.social-note').textContent = signedIn ? 'Loading your matches...' : 'Sign in to save your matches and best score. Your email is only used for signing in.';
+    if (resetting) {
+      $('.acc-title').textContent = 'Set a new password';
+      $('.social-note').textContent = 'Type the password you want to use from now on.';
+    }
   };
 
   // Make sure this player has a row, then show their numbers
@@ -97,11 +121,21 @@ export function startAccount() {
     else $('.social-note').textContent = 'You are signed in.';
   }
 
+  // Signed in (by password or by email link): remember it and show the player's numbers
+  async function signedInAs(session, user) {
+    keep(session);
+    const playerName = user?.user_metadata?.name || (user?.email || 'Player').split('@')[0].slice(0, 20);
+    remember({ chosen: true, name: playerName });
+    paint(); bar.focus(); status('You are signed in.');
+    await loadPlayer(playerName);
+  }
+
   const open = () => {
     status(''); paint(); pop.hidden = false;
+    if (link?.type === 'recovery') return;
     if (saved.session) loadPlayer().catch((e) => { paint(); $('.social-note').textContent = e.message; });
   };
-  const close = () => { pop.hidden = true; remember({ chosen: true }); };   // they chose: do not open by itself again
+  const close = () => { pop.hidden = true; link = null; remember({ chosen: true }); };   // they chose: do not open by itself again
 
   bar.onclick = open;
   $('[data-close]').onclick = close;
@@ -120,19 +154,56 @@ export function startAccount() {
         ? await api('/auth/v1/signup', { body: { email, password, data: { name: name.trim() } } })
         : await api('/auth/v1/token?grant_type=password', { body: { email, password } });
       if (!data.access_token) { status('Check your email and open the link, then sign in here.'); return; }
-      keep(data);
-      remember({ chosen: true });
       form.reset();
-      const playerName = data.user?.user_metadata?.name || email.split('@')[0].slice(0, 20);
-      remember({ name: playerName });
-      paint(); bar.focus(); status('You are signed in.');
-      await loadPlayer(playerName);
+      await signedInAs(data, data.user);
     } catch (err) {
       status(err.message);
     } finally {
       buttons.forEach((b) => { b.disabled = false; });
     }
   };
+
+  $('.acc-forgot').onclick = async () => {
+    const email = form.elements.email;
+    if (!email.value || !email.checkValidity()) { status('Type your email above first.'); email.focus(); return; }
+    status('One moment...');
+    try {
+      await api('/auth/v1/recover', { body: { email: email.value } });
+      status('If that email has an account, we have sent it a link. Check spam too.');
+    } catch (err) { status(err.message); }
+  };
+
+  $('.acc-new').onsubmit = async (e) => {
+    e.preventDefault();
+    const { password } = Object.fromEntries(new FormData(e.target));
+    const button = e.target.querySelector('button');
+    button.disabled = true;
+    status('One moment...');
+    try {
+      const { session } = link;
+      const user = await api('/auth/v1/user', { method: 'PUT', token: session.access_token, body: { password } });
+      link = null;
+      e.target.reset();
+      await signedInAs(session, user);
+      status('Password changed. You are signed in.');
+    } catch (err) {
+      status(err.message);
+    } finally {
+      button.disabled = false;
+    }
+  };
+
+  // What to do with an email link, once the pop-up is on screen
+  async function useLink() {
+    if (link.error) { status(link.error); link = null; return; }
+    if (link.type !== 'signup') return;                     // a password link waits for the new password
+    const { session } = link;
+    link = null;
+    try {
+      await signedInAs(session, await api('/auth/v1/user', { token: session.access_token }));
+      status('Email confirmed. You are signed in.');
+    } catch (err) { status(err.message); }
+  }
 
   $('.acc-out').onclick = async () => {
     try { await api('/auth/v1/logout?scope=local', { method: 'POST', token: await token() }); } catch { /* sign out here anyway */ }
@@ -148,9 +219,10 @@ export function startAccount() {
     || !!document.getElementById('tapstart') || document.body.classList.contains('side-open')
     || !!document.querySelector('.social-pop:not([hidden])');
   const offer = () => {
-    if (screen !== 'home' || saved.chosen || saved.session || !pop.hidden) return;
+    if (screen !== 'home' || !pop.hidden || (!link && (saved.chosen || saved.session))) return;
     if (busy()) { timer = setTimeout(offer, 500); return; }
     open();
+    if (link) useLink();
   };
 
   return {
