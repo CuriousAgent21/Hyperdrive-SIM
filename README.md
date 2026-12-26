@@ -158,6 +158,9 @@ Each foul gives points to the other Squad: Minor 3, Major 15. The exact rule the
 - Turn **Test mode: On** on the Home screen and the Settings panel stays open during the match (a TEST MODE badge is shown), so you can try values live.
 - Values are saved in the browser and re-applied at start; "Reset to defaults" clears them. "All values..." opens every number in `config/physics.js` and `config/bots.js`. To keep a value for good, put it in the config file.
 
+## Music
+The Home screen plays `public/music/home-lofi.mp3` with a small player in the bottom-right corner (play/pause, mute, volume; skip buttons appear when there are two or more songs). Song list and volume: `config/music.js`. Sound starts after the first click, tap or key press.
+
 ## Offline (no internet)
 `npm run build` also writes `dist/precache.json`, and `public/sw.js` (a service worker) saves all game files in the browser **only when the person presses the Home screen's "Save for offline" button** (it can be pressed again to remove the copy). After that it runs with no internet. Works on the Netlify link or any https/localhost address of the built game (not `npm run dev`). Each new build downloads a fresh copy on the next online visit.
 

@@ -1,0 +1,66 @@
+// src/ui/music.js
+// Home screen music and the small player card in the bottom-right corner.
+// Browsers block sound until the person clicks, taps or presses a key, so we try again on the first one.
+
+import { HOME_TRACKS, MUSIC } from '../../config/music.js';
+
+const STORE = 'hyperdrive.music.v1';
+
+export function startMusic() {
+  const $ = (id) => document.getElementById(id);
+  const card = $('music'), title = $('music-title'), artist = $('music-artist');
+  const playBtn = $('music-play'), muteBtn = $('music-mute'), slider = $('music-volume');
+
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(STORE) || '{}'); } catch { /* storage blocked */ }
+  const save = () => { try { localStorage.setItem(STORE, JSON.stringify({ muted: audio.muted, volume: Number(slider.value) })); } catch { /* ignore */ } };
+
+  const audio = new Audio();
+  let index = 0;
+  let wanted = true;       // false after the person presses pause
+  let screen = 'home';     // 'home', 'mappingscreen', 'over', or null while a match is on
+
+  // iPhones and iPads do not let a page change the volume, so the slider is hidden there.
+  audio.volume = 0.5;
+  slider.hidden = audio.volume !== 0.5;
+  slider.value = saved.volume ?? MUSIC.homeVolume;
+  audio.volume = Number(slider.value);
+  audio.muted = !!saved.muted;
+
+  const onMenus = () => screen === 'home' || screen === 'mappingscreen';
+  const play = () => { if (wanted && onMenus() && audio.paused) audio.play().catch(() => { /* blocked until the first click */ }); };
+  const draw = () => {
+    playBtn.textContent = audio.paused ? '\u25B6' : '\u275A\u275A';
+    muteBtn.textContent = audio.muted ? '\u{1F507}' : '\u{1F50A}';
+  };
+  const load = (i) => {
+    index = (i + HOME_TRACKS.length) % HOME_TRACKS.length;
+    const t = HOME_TRACKS[index];
+    title.textContent = t.title;
+    artist.textContent = t.artist;
+    audio.src = t.file;
+    audio.loop = HOME_TRACKS.length === 1;
+    play();
+  };
+
+  playBtn.onclick = () => { wanted = audio.paused; if (wanted) play(); else audio.pause(); };
+  muteBtn.onclick = () => { audio.muted = !audio.muted; save(); draw(); };
+  slider.oninput = () => { audio.volume = Number(slider.value); save(); };
+  for (const [id, step] of [['music-prev', -1], ['music-next', 1]]) {
+    $(id).hidden = HOME_TRACKS.length < 2;     // skip buttons appear once there are two or more songs
+    $(id).onclick = () => { wanted = true; load(index + step); };
+  }
+  audio.onplay = audio.onpause = draw;
+  audio.onended = () => load(index + 1);
+  for (const type of ['click', 'keydown', 'touchend']) window.addEventListener(type, play, true);
+
+  load(0);
+  draw();
+
+  // Called by the menus every time the screen changes.
+  return (which) => {
+    screen = which;
+    card.hidden = which !== 'home';
+    if (onMenus()) play(); else audio.pause();
+  };
+}
