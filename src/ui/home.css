@@ -1,0 +1,40 @@
+/* src/ui/home.css - the Home screen with your robot behind the menu */
+body.on-home #home { background: linear-gradient(90deg, rgba(1,6,4,.96) 0%, rgba(1,6,4,.8) 38%, rgba(1,6,4,0) 64%);
+  backdrop-filter: none; align-items: flex-start; text-align: left; padding: 40px 0 120px 64px; }
+body.on-home #home h2 { font-size: clamp(36px, 5.2vw, 66px); margin-left: 0; margin-right: 0; letter-spacing: .1em; }
+body.on-home #home > p { font-size: 16px; color: var(--text); margin: 4px 0 20px; }
+#home #play { width: min(430px, 100%); font-size: 28px; padding: 18px; margin: 0 0 14px; flex: none; }
+#home #opt-setup { width: min(430px, 100%); flex-wrap: nowrap; gap: 8px; margin: 0 0 10px; }
+#home #opt-setup button { flex: 1; padding: 11px 4px; font-size: 14px; }
+#home-mini { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 8px; }
+#home-mini .opts { margin: 0; }
+#home-mini button { font-size: 12px; padding: 6px 10px; }
+#home #opt-hint { width: min(430px, 100%); margin: 0 0 10px; font-size: 11.5px; }
+#home #tut1 { width: min(430px, 100%); margin: 0; flex: none; }
+
+#home-tag { position: fixed; right: 24%; top: 24%; z-index: 11; padding: 10px 18px; border-radius: 12px; border: 1px solid #ff2a3d;
+  background: rgba(20,4,7,.6); color: #fff; font-weight: 900; letter-spacing: .1em; box-shadow: 0 0 22px rgba(255,42,61,.55); pointer-events: none; }
+#home-tag small { display: block; font-size: 11px; color: #ff8a93; }
+body:not(.on-home) #home-tag, body.side-open #home-tag { display: none; }
+
+/* the match scoreboard and messages stay out of the Home screen */
+body.on-home #scorebar, body.on-home #speeds, body.on-home #feed, body.on-home #keys-btn, body.on-home #sbready,
+body.on-home #end-btn, body.on-home #menu-btn { display: none !important; }
+
+/* narrow (phone held upright): menu in the middle, darker behind it, no name tag */
+@media (max-width: 800px) {
+  body.on-home #home { background: rgba(1,6,4,.72); align-items: center; text-align: center; padding: 70px 16px 120px; }
+  #home-mini { justify-content: center; }
+  #home-tag { display: none; }
+}
+/* short (phone held sideways): smaller, so the music card does not cover the text */
+@media (max-height: 520px) {
+  body.on-home #home { padding: 8px 0 8px 230px; }
+  body.on-home #home h2 { font-size: 34px; }
+  body.on-home #home > p { margin: 0 0 8px; font-size: 11px; }
+  #home #play { font-size: 20px; padding: 10px; margin-bottom: 8px; }
+  #home #opt-hint { display: none; }
+  #home #play, #home #opt-setup, #home #tut1 { width: 340px; }
+  #home #tut1 { padding: 8px; }
+  #home-tag { display: none; }
+}

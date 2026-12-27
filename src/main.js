@@ -9,6 +9,7 @@ import { applySavedSettings, startSettings, settingsAccess } from './ui/settings
 import { createWorld, FixedClock } from './game/world.js';
 import { buildField } from './game/fieldBuild.js';
 import { createLooks } from './game/looks.js';
+import { startHomeView } from './ui/homeview.js';
 import { startSidebar } from './ui/sidebar.js';
 import { startKeyShow } from './ui/keyshow.js';
 import { CAMERA } from '../config/camera.js';
@@ -191,6 +192,7 @@ async function main() {
   startSettings();
   startSidebar();                              // More (top right of Home) -> all settings
   startKeyShow({ input, match, keys });        // lights up the keys you press
+  const drawHome = startHomeView({ renderer, scene, match });   // your robot behind the Home menu
   startOffline();      // the Home screen's "Save for offline" button (nothing is saved unless it is pressed)
   if (location.search.includes('tune')) startTuner();
   if (location.search.includes('debug')) window.__hd = { match, cameras, input, keys, world, RAPIER, get assist() { return assist; } }; // for testing only
@@ -246,8 +248,9 @@ async function main() {
     }
     if (cameras.mode === 'orbit') cameras.controls.update();
     cameras.update(dt);
-    document.getElementById('split-labels').hidden = !cameras.split;
-    cameras.render(renderer, scene);
+    const onHome = !document.getElementById('home').hidden;
+    document.getElementById('split-labels').hidden = onHome || !cameras.split;
+    if (onHome) drawHome(); else cameras.render(renderer, scene);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
