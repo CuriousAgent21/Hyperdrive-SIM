@@ -1,0 +1,7 @@
+/* src/ui/gyro.css - Gyroscope drive mode */
+body:not(.touch) #opt-drive { display: none; }
+/* while tilting, only the arm, CARGO, STARBURST and CAM buttons stay */
+body.gyro-driving #touch .stick, body.gyro-driving #touch .tb.big, body.gyro-driving #touch .tb.wide { display: none; }
+#gyro-note { position: fixed; left: 50%; top: 45%; transform: translateX(-50%); z-index: 5; padding: 10px 16px; border-radius: 12px;
+  background: rgba(0, 0, 0, .82); border: 1px solid var(--accent); color: var(--text); font-weight: 700; text-align: center; pointer-events: none; }
+#gyro-note[hidden] { display: none; }

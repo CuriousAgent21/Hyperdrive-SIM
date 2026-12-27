@@ -27,6 +27,7 @@ import { Tutorial } from './ui/tutorial.js';
 import { startMentor } from './ui/mentor.js';
 import { TouchControls, wantsTouch } from './ui/touch.js';
 import { startPhoneLayout } from './ui/phone.js';
+import { startGyro } from './ui/gyro.js';
 import { startOffline } from './ui/offline.js';
 import { startMusic } from './ui/music.js';
 import { startSocial } from './ui/social.js';
@@ -204,6 +205,7 @@ async function main() {
   loader.hide();
   const touch = wantsTouch() ? new TouchControls(input) : null;
   if (touch) document.body.classList.add('touch');   // on-screen buttons on phones and iPads (or add ?touch to the address)
+  const gyro = touch ? startGyro(input, menus) : null;   // tilt to drive (Home: Stick / Gyroscope)
   startGamepad({ input, match });                    // game controllers
   let tutorial = null;
   if (autoPlay) {
@@ -231,6 +233,7 @@ async function main() {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     if (document.body.classList.contains('intro-on')) { requestAnimationFrame(frame); return; }   // the intro covers the screen
+    gyro?.update(match);   // tilt goes in before the match reads the controls
     if (!paused || !match.started) clock.advance(dt);
     match.frame(paused && match.started ? 0 : dt);
     looks.update();

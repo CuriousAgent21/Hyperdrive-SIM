@@ -25,6 +25,8 @@ const HINTS = {
   'arena:neon': 'Neon: a dark arena with glowing lines. Looks only.',
   'arena:real': 'Real arena: the pale floor, like the real one.',
   'intro:short': 'Short intro: the green robot rushes past. You see it from your next visit.',
+  'drive:touch': 'Drive with the round stick on the screen.',
+  'drive:gyro': 'Hold the phone sideways: tilt to drive, turn it to steer, shake it to open or close the claw.',
   'intro:long': 'Long intro: the robot, the title and the glitch. You see it from your next visit.',
   arcade: 'Arcade: the robot never slips or tips, it goes exactly where the wheels say.',
   realistic: 'Realistic: four wheels with grip and motor force. Robots can push each other, slide and tip on the Space Station.',
@@ -39,7 +41,7 @@ const HINTS = {
 // Easy mode is switched on by itself the first time a person plays (no saved choice for it yet).
 export function loadOptions() {
   const device = wantsTouch() ? 'mobile' : 'laptop';
-  const o = { setup: 'onePlayer', device, mode: DEVICES[device].mode, difficulty: 'medium', testMode: 'off', easy: 'on', arena: 'neon', intro: 'short' };
+  const o = { setup: 'onePlayer', device, mode: DEVICES[device].mode, difficulty: 'medium', testMode: 'off', easy: 'on', arena: 'neon', intro: 'short', drive: 'touch' };
   try {
     const saved = JSON.parse(localStorage.getItem(STORE) || '{}');
     Object.assign(o, saved);
@@ -50,8 +52,8 @@ export function loadOptions() {
 }
 function saveOptions(o) { try { localStorage.setItem(STORE, JSON.stringify(o)); } catch { /* ignore */ } }
 
-const OPT_GROUPS = [['opt-setup', 'setup'], ['opt-setup2', 'setup'], ['opt-device', 'device'], ['opt-easy', 'easy'], ['opt-mode', 'mode'], ['opt-difficulty', 'difficulty'], ['opt-test', 'testMode'], ['opt-arena', 'arena'], ['opt-intro', 'intro']];
-const hintFor = (key, v) => HINTS[['device', 'easy', 'arena', 'intro'].includes(key) ? `${key}:${v}` : v];
+const OPT_GROUPS = [['opt-setup', 'setup'], ['opt-setup2', 'setup'], ['opt-device', 'device'], ['opt-easy', 'easy'], ['opt-mode', 'mode'], ['opt-difficulty', 'difficulty'], ['opt-test', 'testMode'], ['opt-arena', 'arena'], ['opt-intro', 'intro'], ['opt-drive', 'drive']];
+const hintFor = (key, v) => HINTS[['device', 'easy', 'arena', 'intro', 'drive'].includes(key) ? `${key}:${v}` : v];
 
 export class Menus {
   constructor({ keysets, activeSet, input, onPlay, onAgain, onKeysChanged, onHome, onScreen, onShow, onLook }) {
