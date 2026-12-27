@@ -22,6 +22,8 @@ const HINTS = {
   'device:mobile': 'Mobile: lighter Arcade physics and fewer frames per second, so a phone stays smooth.',
   'easy:on': 'Assist Mode (earns one third of the Shards and points): slower robot, a bigger grab reach, the ring snaps onto a pole when you let go close to it, and the pole glows green when you are lined up.',
   'easy:off': 'Assist Mode off: the full real-robot challenge.',
+  'arena:neon': 'Neon: a dark arena with glowing lines. Looks only.',
+  'arena:real': 'Real arena: the pale floor, like the real one.',
   arcade: 'Arcade: the robot never slips or tips, it goes exactly where the wheels say.',
   realistic: 'Realistic: four wheels with grip and motor force. Robots can push each other, slide and tip on the Space Station.',
   on: 'Test mode: the Settings panel stays open DURING the match so you can try values live. Normal matches only show Settings before and after.',
@@ -35,7 +37,7 @@ const HINTS = {
 // Easy mode is switched on by itself the first time a person plays (no saved choice for it yet).
 export function loadOptions() {
   const device = wantsTouch() ? 'mobile' : 'laptop';
-  const o = { setup: 'onePlayer', device, mode: DEVICES[device].mode, difficulty: 'medium', testMode: 'off', easy: 'on' };
+  const o = { setup: 'onePlayer', device, mode: DEVICES[device].mode, difficulty: 'medium', testMode: 'off', easy: 'on', arena: 'neon' };
   try {
     const saved = JSON.parse(localStorage.getItem(STORE) || '{}');
     Object.assign(o, saved);
@@ -46,11 +48,11 @@ export function loadOptions() {
 }
 function saveOptions(o) { try { localStorage.setItem(STORE, JSON.stringify(o)); } catch { /* ignore */ } }
 
-const OPT_GROUPS = [['opt-setup', 'setup'], ['opt-setup2', 'setup'], ['opt-device', 'device'], ['opt-easy', 'easy'], ['opt-mode', 'mode'], ['opt-difficulty', 'difficulty'], ['opt-test', 'testMode']];
-const hintFor = (key, v) => HINTS[key === 'device' || key === 'easy' ? `${key}:${v}` : v];
+const OPT_GROUPS = [['opt-setup', 'setup'], ['opt-setup2', 'setup'], ['opt-device', 'device'], ['opt-easy', 'easy'], ['opt-mode', 'mode'], ['opt-difficulty', 'difficulty'], ['opt-test', 'testMode'], ['opt-arena', 'arena']];
+const hintFor = (key, v) => HINTS[['device', 'easy', 'arena'].includes(key) ? `${key}:${v}` : v];
 
 export class Menus {
-  constructor({ keysets, activeSet, input, onPlay, onAgain, onKeysChanged, onHome, onScreen, onShow }) {
+  constructor({ keysets, activeSet, input, onPlay, onAgain, onKeysChanged, onHome, onScreen, onShow, onLook }) {
     this.onScreen = onScreen;
     this.onShow = onShow;
     this.keysets = keysets; this.mapSet = activeSet; this.activeSet = activeSet; this.input = input;
@@ -62,6 +64,7 @@ export class Menus {
           this.options[key] = b.dataset.v;
           if (key === 'device') this.options.mode = DEVICES[b.dataset.v].mode;   // Laptop / Mobile also picks the physics
           saveOptions(this.options); this.#showOptions(hintFor(key, b.dataset.v), true);
+          if (key === 'arena') onLook?.(b.dataset.v);                             // changes straight away, no reload
         };
       }
     }
