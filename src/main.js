@@ -26,6 +26,7 @@ import { startTuner } from './ui/tuner.js';
 import { Tutorial } from './ui/tutorial.js';
 import { startMentor } from './ui/mentor.js';
 import { TouchControls, wantsTouch } from './ui/touch.js';
+import { startPhoneLayout } from './ui/phone.js';
 import { startOffline } from './ui/offline.js';
 import { startMusic } from './ui/music.js';
 import { startSocial } from './ui/social.js';
@@ -193,6 +194,7 @@ async function main() {
   startSidebar();                              // More (top right of Home) -> all settings
   startKeyShow({ input, match, keys });        // lights up the keys you press
   const drawHome = startHomeView({ renderer, scene, match });   // your robot behind the Home menu
+  if (wantsTouch()) startPhoneLayout();   // smaller buttons and fewer of them (src/ui/phone.css)
   startOffline();      // the Home screen's "Save for offline" button (nothing is saved unless it is pressed)
   if (location.search.includes('tune')) startTuner();
   if (location.search.includes('debug')) window.__hd = { match, cameras, input, keys, world, RAPIER, get assist() { return assist; } }; // for testing only
@@ -234,7 +236,7 @@ async function main() {
     menus.updateBar(match);
     if (tutorial) tutorial.update(dt);
     if (assist) assist.update();
-    if (touch) touch.show(input.enabled && !match.ended);
+    if (touch) { touch.show(input.enabled && !match.ended); touch.update(match); }
     menus.updateFeed(match);
     hud.update({ cameraMode: cameras.mode, match });
     if (match.ended && !overShown) {

@@ -3,6 +3,9 @@
 // input.press(action) / input.release(action), so nothing else in the game needs to know about touch.
 // Only Player 1 is controlled by touch (the actions are Player 1's: forward, armUp, clawToggle, ...).
 
+import { PHYSICS } from '../../config/physics.js';
+import { starburstThreshold } from '../game/scoring.js';
+
 const $ = (id) => document.getElementById(id);
 
 // Show the buttons on touch screens, or when the address has ?touch (handy for testing on a laptop).
@@ -14,18 +17,15 @@ export function wantsTouch() {
 // Positions are CSS: right/bottom/left/top in pixels.
 const BUTTONS = [
   // arm and claw, bottom right
-  { label: 'ARM\n▲', action: 'armUp',      hold: true, css: 'right:112px; bottom:128px' },
-  { label: 'ARM\n▼', action: 'armDown',    hold: true, css: 'right:112px; bottom:24px' },
-  { label: 'CLAW',   action: 'clawToggle', cls: 'big', css: 'right:24px; bottom:62px' },
-  { label: 'CARGO',  action: 'cargo',      css: 'right:196px; bottom:24px' },
-  // Human Player and STARBURST, right edge
-  { label: 'CORE',      action: 'hpCore',    cls: 'pill', css: 'right:16px; top:70px' },
-  { label: 'PAYLOAD',   action: 'hpPayload', cls: 'pill', css: 'right:16px; top:118px' },
-  { label: 'STAR\nBURST', action: 'starburst', cls: 'pill star', css: 'right:16px; top:166px' },
-  // speed and camera, left above the stick
-  { label: 'SPEED\n-', action: 'speedDown',    cls: 'pill', css: 'left:24px; bottom:196px' },
-  { label: 'SPEED\n+', action: 'speedUp',      cls: 'pill', css: 'left:104px; bottom:196px' },
-  { label: 'CAM',      action: 'switchCamera', cls: 'pill', css: 'left:184px; bottom:196px' },
+  { label: 'ARM\n▲', action: 'armUp',      hold: true, cls: 'sq', css: 'right:100px; bottom:86px' },
+  { label: 'ARM\n▼', action: 'armDown',    hold: true, cls: 'sq', css: 'right:100px; bottom:24px' },
+  { label: 'CLAW',   action: 'clawToggle', cls: 'big', css: 'right:20px; bottom:44px' },
+  { label: 'CARGO',  action: 'cargo',      cls: 'sq', css: 'right:158px; bottom:24px' },
+  // STARBURST above the claw: faded until it is ready (the Human Player places CORE and Payload by itself)
+  { label: 'STAR\nBURST', action: 'starburst', cls: 'sq round star', css: 'right:31px; bottom:126px' },
+  // speed (one button that goes round the steps) and camera, above the stick
+  { label: 'SPEED 50%', action: 'speed',        cls: 'pill wide', css: 'left:20px; bottom:152px' },
+  { label: 'CAM',       action: 'switchCamera', cls: 'pill', css: 'left:108px; bottom:152px' },
 ];
 
 export class TouchControls {
@@ -39,6 +39,27 @@ export class TouchControls {
   }
 
   show(visible) { if (this.root.hidden === visible) this.root.hidden = !visible; if (!visible) this.#releaseAll(); }
+
+  // Shows the current speed and lights STARBURST when it can be pressed. Called every frame.
+  update(match) {
+    const n = Number(Object.keys(match.players)[0]);
+    const r = match.players[n];
+    if (!r) return;
+    this.speed = r.speedPercent ?? PHYSICS.drive.startSpeedPercent;
+    const speed = this.buttons.find((b) => b.action === 'speed').el, text = `SPEED ${this.speed}%`;
+    if (speed.textContent !== text) speed.textContent = text;
+    const s = match.score[r.squad];
+    const ready = s.payloadScored && s.coresScored >= starburstThreshold(true) && !match.starburst[r.squad].active;
+    this.buttons.find((b) => b.action === 'starburst').el.classList.toggle('ready', ready);
+  }
+
+  // One step faster; from the fastest it goes back to the slowest.
+  #cycleSpeed() {
+    const steps = PHYSICS.drive.speedSteps;
+    const top = this.speed >= steps[steps.length - 1];
+    const action = top ? 'speedDown' : 'speedUp';
+    for (let i = 0; i < (top ? steps.length - 1 : 1); i++) { this.input.press(action); this.input.release(action); }
+  }
 
   #releaseAll() { for (const b of this.buttons || []) { if (b.down) { this.input.release(b.action); b.down = false; b.el.classList.remove('on'); } } }
 
@@ -54,6 +75,7 @@ export class TouchControls {
       el.setPointerCapture?.(e.pointerId);
       if (state.down) return;
       state.down = true; el.classList.add('on');
+      if (def.action === 'speed') { this.#cycleSpeed(); return; }
       this.input.press(def.action);
       if (!def.hold) setTimeout(() => { this.input.release(def.action); }, 60);   // a tap: let go straight away
     };
