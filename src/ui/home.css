@@ -38,3 +38,7 @@ body.on-home #end-btn, body.on-home #menu-btn { display: none !important; }
   #home #tut1 { padding: 8px; }
   #home-tag { display: none; }
 }
+/* medium-short screens: move the menu right, so the Sign in and Leaderboard buttons do not cover the title */
+@media (min-width: 801px) and (min-height: 521px) and (max-height: 680px) {
+  body.on-home #home { padding-left: 200px; }
+}
