@@ -98,14 +98,22 @@
       background: rgba(20,24,34,.45); border: 2px solid rgba(255,255,255,.35); backdrop-filter: blur(4px); }
     #touch .knob { position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; margin: -31px 0 0 -31px; border-radius: 50%;
       background: rgba(255,255,255,.55); border: 2px solid #fff; pointer-events: none; }
-    body.tutorial #touch { display: none; }
+    /* phones: the tutorial keeps the stick and buttons, so its card sits small at the top, between them */
+    body.touch .tcard { left: 50%; top: 6px; transform: translateX(-50%); width: min(340px, 44vw); padding: 8px 10px; font-size: 11.5px; line-height: 1.3; }
+    body.touch .tcard .ttitle { font-size: 13px; }
+    body.touch .tcard .ttext { margin-bottom: 5px; }
+    body.touch .tcard .tkeys { grid-auto-flow: column; grid-auto-columns: 1fr; gap: 5px; }
+    body.touch .tcard .tkey { padding: 3px 5px; gap: 5px; }
+    body.touch .tcard .tkey kbd { min-width: 0; padding: 3px 4px; font-size: 10px; }
+    body.touch .tcard .tbtns { margin-top: 6px; justify-content: center; }
+    body.touch .tcard .btn.small { margin: 0; padding: 5px 10px; font-size: 11px; }
+    body.touch.tutorial #speeds { display: none; }
     /* on a touch screen: smaller scoreboard, messages in the top-left, no Keys button */
     body.touch #scorebar { transform: translateX(-50%) scale(.6); transform-origin: top center; }
     body.touch #speeds { top: 104px; }
     body.touch #keys-btn, body.touch #panel { display: none; }
     body.touch #feed { top: 8px; bottom: auto; left: 8px; transform: none; width: min(300px, 32vw); }
     body.touch #feed div { font-size: 11px; padding: 4px 8px; }
-    body.touch.tutorial #speeds { top: auto; bottom: 62px; }
 
     /* tutorial */
     body.tutorial #speeds { top: auto; bottom: 62px; }
