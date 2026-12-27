@@ -1,148 +1,264 @@
 // src/ui/intro.js
-// The opening animation. Plays once per browser session (add ?intro to the address to see it again).
-//   0.0 s  a red and a blue ribbon rise from the bottom and twirl round each other
-//   2.4 s  they split apart into two arcs, then fade out
-//   3.9 s  "PRESENTING" (small) fades and jiggles in
-//   5.0 s  "HYPERDRIVE" sweeps across the screen and stops
-//   5.9 s  "NOW ONLINE" fades in at the bottom
-//   7.3 s  a short burst of coloured static (half a second), then the Home screen
-// A tap or key press jumps straight to the static. It is skipped for people who ask their device for reduced motion.
+// The opening animation.
+//   Every visit starts on "Touch to play" (browsers only allow sound after a tap, click or key).
+//   First visit:  the robot draws itself in green lines, turns solid and revs, fades into the title,
+//                 the letters glitch, everything goes black, then the Home screen.
+//   Later visits: the green outline of the robot grows past the screen with a ding.
+// A second tap or key skips. Settings are in config/intro.js.
+// Testing: ?intro (show it again), ?intro=full, ?intro=short, ?nointro (skip).
+import * as THREE from 'three';
+import './intro.css';
+import { INTRO } from '../../config/intro.js';
+import { createIntroSound } from './introSound.js';
 
-const RED = '#ff3b30', BLUE = '#3d7bff';
-const T = { split: 2.4, splitEnd: 3.6, fadeEnd: 4.4, presenting: 3.9, title: 5.0, online: 5.9, staticAt: 7.3, end: 7.85 };
+const VISIT = 'hd.intro';          // sessionStorage: already shown in this visit (tab)
+const SEEN = 'hd.intro.seen';      // localStorage: the full intro has been seen on this device
 
-const ease = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
-const lerp = (a, b, t) => a + (b - a) * t;
+const read = (store, key) => { try { return window[store].getItem(key); } catch { return null; } };
+const write = (store, key) => { try { window[store].setItem(key, '1'); } catch { /* storage blocked */ } };
+const clamp = (x) => Math.min(1, Math.max(0, x));
+const ease = (x) => { const c = clamp(x); return c * c * (3 - 2 * c); };
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 export function shouldPlayIntro() {
   if (location.search.includes('nointro')) return false;
   if (location.search.includes('intro')) return true;
   if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-  try { if (sessionStorage.getItem('hd.intro')) return false; } catch { /* storage blocked: play it */ }
-  return true;
+  return !read('sessionStorage', VISIT);
 }
 
-export function playIntro() {
-  const root = document.getElementById('intro');
-  const cv = document.getElementById('intro-canvas');
-  const st = document.getElementById('intro-static');
-  const ctx = cv.getContext('2d');
-  const sctx = st.getContext('2d');
-  const txt = { presenting: document.getElementById('intro-presenting'), title: document.getElementById('intro-title'), online: document.getElementById('intro-online') };
-  try { sessionStorage.setItem('hd.intro', '1'); } catch { /* ignore */ }
+// The robot, its green edge lines, and a camera of its own
+function makeRobotView(root, model) {
+  if (!model) return null;                       // no 3D model: the title still plays
+  const canvas = root.appendChild(document.createElement('canvas'));
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(35, 1, 0.005, 20);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x1a2440, 2.2));
+  const lamp = new THREE.DirectionalLight(0xffffff, 2);
+  lamp.position.set(1, 2, 1.5);
+  scene.add(lamp);
 
-  let W = 0, H = 0, dpr = 1;
+  const robot = model.clone(true);
+  scene.add(robot);
+  robot.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(robot);
+  const centre = box.getCenter(new THREE.Vector3());
+  const radius = box.getSize(new THREE.Vector3()).length() / 2;
+
+  // Edges of every part that is big enough to see (tiny screws would turn the outline into a tangle)
+  const segments = [], solids = [], masks = [], wheels = [];
+  const a = new THREE.Vector3(), b = new THREE.Vector3();
+  robot.traverse((o) => {
+    if (/^wheel_(left|right)_(front|rear)$/.test(o.name)) wheels.push(o);   // the wheel itself, not its parts
+    if (!o.isMesh) return;
+    o.geometry.computeBoundingSphere();
+    const size = o.geometry.boundingSphere.radius * o.getWorldScale(a).x;
+    const clear = o.material.transparent;
+    o.material = o.material.clone();             // our own copy, so the game's robot is not changed
+    solids.push({ mesh: o, opacity: o.material.opacity, clear });
+    if (size < radius * 0.09) return;
+    const edges = new THREE.EdgesGeometry(o.geometry, 35);
+    const p = edges.attributes.position;
+    for (let i = 0; i < p.count; i += 2) {
+      a.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);
+      b.fromBufferAttribute(p, i + 1).applyMatrix4(o.matrixWorld);
+      segments.push([a.x, a.y, a.z, b.x, b.y, b.z]);
+    }
+    edges.dispose();
+    if (!clear) masks.push(o);
+  });
+  segments.sort((s, t) => (s[1] + s[4]) - (t[1] + t[4]));   // drawn from the floor upwards
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(segments.flat(), 3));
+  const lineMat = new THREE.LineBasicMaterial({ color: INTRO.green, transparent: true });
+  const lines = new THREE.LineSegments(geo, lineMat);
+  lines.renderOrder = 2;
+  scene.add(lines);
+  // Invisible copies that only fill the depth buffer, so lines at the back stay hidden
+  const hidden = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
+  const depth = masks.map((o) => {
+    const m = new THREE.Mesh(o.geometry, hidden);
+    m.matrixAutoUpdate = false;
+    m.matrix.copy(o.matrixWorld);
+    scene.add(m);
+    return m;
+  });
+
+  let fit = 1;
   const resize = () => {
-    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    W = window.innerWidth; H = window.innerHeight;
-    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    st.width = Math.max(32, Math.round(W / 8)); st.height = Math.max(18, Math.round(H / 8));
-    st.style.width = '100%'; st.style.height = '100%';
+    const W = window.innerWidth, H = window.innerHeight;
+    renderer.setSize(W, H, false);
+    camera.aspect = W / H;
+    camera.updateProjectionMatrix();
+    // distance at which the whole robot fits, on a wide or a tall screen
+    fit = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2) * Math.min(1, camera.aspect));
   };
   resize();
-  window.addEventListener('resize', resize);
-  root.hidden = false;
 
-  // Point on a ribbon: u = 0 at the bottom end, 1 at the head. s = 0 red, 1 blue.
-  const arcPoint = (s, u) => {
-    const R = Math.min(W * 0.34, H * 0.46);
-    const gap = Math.min(W * 0.06, 70);
-    const th = Math.PI + (u - 0.5) * 1.55;
-    const x = W / 2 + gap + R * Math.cos(th);            // red: "(" on the left
-    const y = H * 0.5 + R * Math.sin(th);
-    return [s === 0 ? x : W - x, y];
+  return {
+    canvas, resize,
+    // angle: turn around the robot (0 = from the front), lift: how high we look from, near: 1 = whole robot on screen
+    draw({ angle, lift, near, drawn, solid, outline, shake = 0, spin = 0 }) {
+      const d = fit * near;
+      camera.position.set(centre.x + Math.sin(angle) * Math.cos(lift) * d + shake, centre.y + Math.sin(lift) * d,
+        centre.z + Math.cos(angle) * Math.cos(lift) * d);
+      camera.lookAt(centre);
+      geo.setDrawRange(0, Math.floor(segments.length * clamp(drawn)) * 2);
+      lineMat.opacity = outline;
+      for (const s of solids) {
+        s.mesh.visible = solid > 0;
+        s.mesh.material.transparent = s.clear || solid < 1;
+        s.mesh.material.opacity = s.opacity * solid;
+      }
+      for (const m of depth) m.visible = solid < 1;
+      for (const w of wheels) w.rotation.x = spin;
+      renderer.render(scene, camera);
+    },
+    dispose() {
+      geo.dispose(); lineMat.dispose(); hidden.dispose();
+      for (const s of solids) s.mesh.material.dispose();
+      renderer.dispose(); renderer.forceContextLoss();
+    },
   };
-  const helixPoint = (s, u, t) => {
-    const grow = ease(t / 2.2);
-    const yb = H * 1.03, yh = H * (1.03 - 0.93 * grow);
-    const y = lerp(yb, yh, u);
-    const A = Math.min(W, H * 1.2) * (0.05 + 0.07 * grow);
-    const ang = (yb - y) / H * Math.PI * 5 + t * 4.2 + s * Math.PI;
-    return [W / 2 + A * Math.sin(ang), y, Math.cos(ang)];
-  };
+}
 
-  const drawRibbons = (t) => {
-    const m = ease((t - T.split) / (T.splitEnd - T.split));
-    const alpha = 1 - ease((t - T.splitEnd) / (T.fadeEnd - T.splitEnd));
-    if (alpha <= 0) return;
-    const segs = [];
-    const N = 90;
-    for (let s = 0; s < 2; s++) {
-      let prev = null;
-      for (let i = 0; i <= N; i++) {
-        const u = i / N;
-        const [hx, hy, depth] = helixPoint(s, u, Math.min(t, T.split + 0.6));
-        const [ax, ay] = arcPoint(s, u);
-        const p = [lerp(hx, ax, m), lerp(hy, ay, m), lerp(depth, 1, m)];
-        if (prev) segs.push({ s, a: prev, b: p, d: (prev[2] + p[2]) / 2, u });
-        prev = p;
+// The title, with every letter in its own block. Spaces are just gaps.
+function makeTitle(root) {
+  const title = root.appendChild(document.createElement('div'));
+  title.id = 'intro-title';
+  const letters = [];
+  INTRO.lines.forEach((text, i) => {
+    const line = title.appendChild(document.createElement('div'));
+    line.className = i === 1 ? 'intro-line big' : 'intro-line';
+    for (const word of text.split(' ')) {
+      const w = line.appendChild(document.createElement('span'));
+      w.className = 'intro-word';
+      for (const ch of word) {
+        const el = w.appendChild(document.createElement('span'));
+        el.className = 'intro-letter';
+        el.textContent = ch;
+        letters.push({ el, ch });
       }
     }
-    segs.sort((p, q) => p.d - q.d);        // the part of a ribbon at the back is drawn first
-    ctx.lineCap = 'round';
-    for (const g of segs) {
-      const w = (7 + 8 * (g.d + 1) / 2) * Math.min(1, Math.min(W, H) / 600 + 0.4);
-      const col = g.s === 0 ? RED : BLUE;
-      ctx.globalAlpha = alpha * (0.55 + 0.45 * (g.d + 1) / 2);
-      ctx.shadowColor = col; ctx.shadowBlur = 8;
-      ctx.strokeStyle = col; ctx.lineWidth = w;
-      ctx.beginPath(); ctx.moveTo(g.a[0], g.a[1]); ctx.lineTo(g.b[0], g.b[1]); ctx.stroke();
+  });
+  // Each block keeps its normal width while it glitches, so the word does not wobble sideways
+  let widths = null;
+  const reset = () => { for (const l of letters) { l.el.textContent = l.ch; l.el.style.cssText = ''; } widths = null; };
+  // strength 1 = wild, 0 = still. Letters stay lit all the time (no on/off flashing).
+  const jerk = (strength, newColours) => {
+    widths ??= letters.map((l) => l.el.offsetWidth);
+    for (const [i, l] of letters.entries()) {
+      const s = l.el.style;
+      s.width = `${widths[i]}px`;
+      s.transform = `translateY(${((Math.random() - 0.5) * 1.5 * strength).toFixed(2)}em) scaleY(${(1 + (Math.random() - 0.5) * 0.7 * strength).toFixed(2)})`;
+      l.el.textContent = Math.random() < 0.18 * strength ? pick([...'#%&$@!?01<>/\\=']) : l.ch;
+      if (!newColours) continue;
+      s.color = pick(INTRO.glitchColours);
+      s.textShadow = `${(Math.random() * 6 - 3).toFixed(1)}px 0 ${pick(INTRO.glitchColours)}, 0 0 12px currentColor`;
     }
-    ctx.globalAlpha = 1; ctx.shadowBlur = 0;
   };
+  return { title, jerk, reset };
+}
 
-  const drawStatic = (k) => {                // k = 0..1: how far through the burst
-    const w = st.width, h = st.height;
-    const img = sctx.createImageData(w, h);
-    for (let i = 0; i < img.data.length; i += 4) {
-      const r = Math.random();
-      if (r < 0.5) { const v = 40 + Math.random() * 150; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; }          // grey snow
-      else { img.data[i] = Math.random() * 255; img.data[i + 1] = Math.random() * 255; img.data[i + 2] = Math.random() * 255; } // random colour
-      img.data[i + 3] = 255;
-    }
-    sctx.putImageData(img, 0, 0);
-    st.style.opacity = String(0.55 + 0.35 * Math.sin(k * Math.PI));   // soft: never fully bright
-  };
+export function playIntro(model) {
+  const root = document.getElementById('intro');
+  const forced = /intro=(full|short)/.exec(location.search)?.[1];
+  const full = forced ? forced === 'full' : !read('localStorage', SEEN);
+  root.innerHTML = '';
+  root.hidden = false;
+  document.body.classList.add('intro-on');         // the game pauses its drawing and music meanwhile
+  const view = makeRobotView(root, model);
+  if (view) view.canvas.style.opacity = '0';
+  const { title, jerk, reset } = makeTitle(root);
+  const gate = root.appendChild(document.createElement('button'));
+  gate.id = 'tapstart';
+  gate.textContent = 'Touch to play';
 
   return new Promise((resolve) => {
-    let clock = 0, last = performance.now();   // our own clock: a slow frame can only move it 0.05 s, so a slow device still sees every step
-    let shown = { presenting: false, title: false, online: false };
-    let skipped = false, finished = false, lastNoise = 0;
-    const show = (key, cls) => { txt[key].classList.add(cls); shown[key] = true; };
-
-    const skip = () => { if (skipped) return; skipped = true; if (clock < T.staticAt) clock = T.staticAt; };
-    const onKey = () => skip();
-    root.addEventListener('pointerdown', skip);
-    window.addEventListener('keydown', onKey);
+    let sound = null, clock = 0, last = 0, lastJerk = 0, lastColour = 0, finished = false;
+    const done = {};                                // one-off events that already happened
+    const once = (key, fn) => { if (!done[key]) { done[key] = true; fn(); } };
 
     const finish = () => {
       if (finished) return; finished = true;
-      root.removeEventListener('pointerdown', skip);
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('resize', resize);
-      root.style.transition = 'opacity .2s'; root.style.opacity = '0';
-      setTimeout(() => { root.hidden = true; root.style.opacity = ''; root.style.transition = ''; resolve(); }, 220);
+      write('sessionStorage', VISIT);
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('resize', view?.resize);
+      document.body.classList.remove('intro-on');
+      window.dispatchEvent(new Event('introdone'));  // the Home music starts now
+      root.classList.add('out');
+      setTimeout(() => {
+        root.hidden = true; root.classList.remove('out'); root.innerHTML = '';
+        view?.dispose(); sound?.stop();
+        resolve();
+      }, 450);
+    };
+
+    const fullFrame = (t) => {
+      const T = INTRO.full;
+      const morph = ease((t - T.morph) / (T.glitch - T.morph));
+      if (view) {
+        const solid = ease((t - T.solid) / 0.5);
+        const revving = t > T.solid + 0.2 && t < T.morph;
+        view.canvas.style.opacity = String(1 - morph);
+        view.canvas.style.transform = `scale(${1 - 0.25 * morph}, ${1 - 0.8 * morph})`;   // squashes into the title line
+        if (morph < 1) view.draw({ angle: 0.75 - 0.3 * ease(t / T.morph), lift: 0.42, near: 1.08, drawn: ease((t - T.draw) / (T.solid - T.draw)),
+          solid, outline: 1 - 0.8 * solid, shake: revving ? (Math.random() - 0.5) * 0.008 : 0, spin: t > T.solid ? (t - T.solid) ** 2 * 14 : 0 });
+      }
+      if (t >= T.solid) once('rev', () => sound.rev());
+      title.style.opacity = String(t >= T.black ? 0 : morph);
+      if (t >= T.glitch && t < T.settle) {
+        once('glitch', () => sound.glitch(T.settle - T.glitch));
+        if (clock - lastJerk > 0.055) {
+          const newColours = clock - lastColour > 0.13;
+          jerk(1 - 0.5 * (t - T.glitch) / (T.settle - T.glitch), newColours);
+          lastJerk = clock; if (newColours) lastColour = clock;
+        }
+      }
+      if (t >= T.settle) once('settle', reset);
+      return t >= T.end;
+    };
+
+    const shortFrame = (t) => {
+      const k = t / INTRO.short.end;
+      once('ding', () => sound.ding());
+      if (!view) return true;
+      const rush = clamp((k - 0.2) / 0.7) ** 2;      // waits a moment, then rushes at you
+      view.canvas.style.opacity = String(ease(k / 0.12) * (1 - ease((k - 0.82) / 0.18)));
+      view.draw({ angle: 0, lift: 0.4, near: 1.15 * (1 - 0.97 * rush), drawn: 1, solid: 0, outline: 1 });
+      return k >= 1;
     };
 
     const frame = (now) => {
       if (finished) return;
-      clock += Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
-      const t = clock;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, W, H);
-      if (t < T.fadeEnd) drawRibbons(t);
-      if (!skipped) {
-        if (t >= T.presenting && !shown.presenting) show('presenting', 'fadejig');
-        if (t >= T.title && !shown.title) show('title', 'sweep');
-        if (t >= T.online && !shown.online) show('online', 'fadejig');
-      }
-      if (t >= T.staticAt) {
-        for (const k of Object.keys(txt)) { txt[k].classList.add('gone'); }
-        if (now - lastNoise > 45) { drawStatic((t - T.staticAt) / (T.end - T.staticAt)); lastNoise = now; }
-        if (t >= T.end) { finish(); return; }
-      }
+      clock += Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;   // a slow device still sees every step
+      if (full ? fullFrame(clock) : shortFrame(clock)) { finish(); return; }
       requestAnimationFrame(frame);
     };
-    requestAnimationFrame(frame);
+
+    let started = false;
+    const start = () => {
+      if (started) return; started = true;
+      sound = createIntroSound();
+      write('localStorage', SEEN);
+      gate.remove();
+      const skip = root.appendChild(document.createElement('button'));
+      skip.id = 'intro-skip';
+      skip.textContent = 'tap to skip';
+      skip.onclick = (e) => { e.stopPropagation(); finish(); };
+      last = performance.now();
+      requestAnimationFrame(frame);
+    };
+    const onKey = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;        // leave browser shortcuts alone
+      e.preventDefault(); e.stopImmediatePropagation();      // the menu underneath must not react
+      if (e.repeat) return;
+      if (started) finish(); else start();
+    };
+    gate.onclick = (e) => { e.stopPropagation(); start(); };
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('resize', view?.resize);
   });
 }

@@ -200,7 +200,7 @@ async function main() {
   if (location.search.includes('debug')) window.__hd = { match, cameras, input, keys, world, RAPIER, get assist() { return assist; } }; // for testing only
 
   const clock = new FixedClock((dt) => match.step(dt), hz);
-  if (!autoPlay && shouldPlayIntro()) playIntro();   // the opening animation sits on top of the loading screen and the Home screen
+  if (!autoPlay && shouldPlayIntro()) playIntro(robotModel.group);   // the opening animation sits on top of the loading screen and the Home screen
   loader.hide();
   const touch = wantsTouch() ? new TouchControls(input) : null;
   if (touch) document.body.classList.add('touch');   // on-screen buttons on phones and iPads (or add ?touch to the address)
@@ -230,6 +230,7 @@ async function main() {
     if (now - last < minFrameMs) { requestAnimationFrame(frame); return; }
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
+    if (document.body.classList.contains('intro-on')) { requestAnimationFrame(frame); return; }   // the intro covers the screen
     if (!paused || !match.started) clock.advance(dt);
     match.frame(paused && match.started ? 0 : dt);
     looks.update();
