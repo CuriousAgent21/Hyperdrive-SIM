@@ -35,7 +35,6 @@ export function startMusic() {
   const onMenus = () => screen === 'home' || screen === 'mappingscreen';
   const start = (a) => { if (a.paused) a.play().catch(() => { /* blocked until the first click, or no file */ }); };
   const play = () => {
-    if (document.body.classList.contains('intro-on')) return;   // the intro has its own sounds
     if (screen === null) start(match);
     else if (wanted && onMenus()) start(audio);
   };
