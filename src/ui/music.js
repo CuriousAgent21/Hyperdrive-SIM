@@ -32,11 +32,12 @@ export function startMusic() {
   match.volume = MUSIC.matchVolume;
   match.muted = audio.muted;
 
-  const onMenus = () => screen === 'home' || screen === 'mappingscreen';
+  // A match is on when no menu screen is open (the tutorial is not a match). Everywhere else gets the menu music.
+  const inMatch = () => screen === null && !document.body.classList.contains('tutorial');
   const start = (a) => { if (a.paused) a.play().catch(() => { /* blocked until the first click, or no file */ }); };
   const play = () => {
-    if (screen === null) start(match);
-    else if (wanted && onMenus()) start(audio);
+    if (inMatch()) start(match);
+    else if (wanted) start(audio);
   };
   const draw = () => {
     playBtn.textContent = audio.paused ? '\u25B6' : '\u275A\u275A';
@@ -70,8 +71,8 @@ export function startMusic() {
   return (which) => {
     screen = which;
     card.hidden = which !== 'home';
-    if (which !== null) match.pause();
-    if (!onMenus()) audio.pause();
+    if (inMatch()) audio.pause();
+    else match.pause();
     if (which === 'over') match.currentTime = 0;   // the next match starts the song from the beginning
     play();
   };
