@@ -1,0 +1,9 @@
+/* src/ui/popups.css - score pop-ups under the timer (src/ui/popups.js) */
+#popups { position: fixed; left: 0; right: 0; top: 96px; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
+#popups div { display: flex; gap: 14px; font-size: 22px; font-weight: 900; letter-spacing: .06em; animation: popup 1.6s ease-out forwards; }
+#popups .pts { color: var(--accent); text-shadow: 0 0 10px rgba(57, 255, 20, .8); }
+#popups .shd { color: #f2c14e; text-shadow: 0 0 10px rgba(242, 193, 78, .8); }
+body.on-home #popups { display: none; }
+body.touch #popups { top: 56px; }
+body.touch #popups div { font-size: 16px; }
+@keyframes popup { 0% { opacity: 0; transform: translateY(10px) scale(.7); } 15% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px); } }
