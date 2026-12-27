@@ -1,0 +1,22 @@
+/* src/ui/intro.css - the opening animation (src/ui/intro.js) */
+#intro { position: fixed; inset: 0; z-index: 200; background: #000; overflow: hidden; }
+#intro[hidden] { display: none; }
+#intro.out { opacity: 0; transition: opacity .45s; }
+#intro canvas { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 0 4px rgba(57, 255, 20, .7)); }
+#tapstart, #intro-skip { position: absolute; border: 0; background: none; font: inherit; text-transform: uppercase; cursor: pointer; }
+#tapstart { inset: 0; width: 100%; color: var(--accent); font-size: clamp(20px, 4vw, 40px); font-weight: 900; letter-spacing: .3em;
+  text-shadow: 0 0 14px rgba(57, 255, 20, .7); animation: tapbreathe 1.8s ease-in-out infinite; }
+#tapstart.pad-focus { outline: none; box-shadow: none; }
+@keyframes tapbreathe { 50% { opacity: .45; } }
+#intro-skip { inset: 0; width: 100%; display: flex; align-items: flex-end; justify-content: flex-end; padding: 0 16px 12px;
+  color: #7d8a80; font-size: 11px; letter-spacing: .2em; z-index: 2; }
+#intro-skip.pad-focus { outline: none; box-shadow: none; }
+/* a black circle big enough to cover any screen; intro.js grows it from 0 */
+#intro-hole { position: absolute; left: 50%; top: 50%; width: 150vmax; height: 150vmax; border-radius: 50%;
+  background: radial-gradient(closest-side, #000 82%, transparent); transform: translate(-50%, -50%) scale(0); pointer-events: none; }
+#intro-page { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: clamp(30px, 9vh, 80px); clip-path: circle(0 at 50% 50%); pointer-events: none; font-weight: 900; }
+.intro-line { display: flex; gap: .6em; font-size: clamp(14px, 2.6vw, 30px); white-space: nowrap; }
+.intro-line.big { font-size: clamp(30px, 10vw, 150px); }
+.intro-word { display: flex; gap: .06em; }
+.intro-letter { display: inline-block; text-align: center; }

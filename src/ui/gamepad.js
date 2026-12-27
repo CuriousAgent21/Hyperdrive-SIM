@@ -136,6 +136,8 @@ export function startGamepad({ input, match }) {
   // In the menus: d-pad or stick moves a highlight over the visible buttons, the bottom button presses it.
   let focus = null, navWait = 0;
   const visibleButtons = () => {
+    const intro = document.querySelector('#intro:not([hidden]) button');   // Touch to play, then skip
+    if (intro) return [intro];
     const side = document.body.classList.contains('side-open') ? document.getElementById('sidebar') : null;
     const pop = document.querySelector('.social-pop:not([hidden])');   // a Share or Feedback pop-up is on top
     const scope = document.getElementById('tapstart') || pop || side || document.querySelector('.screen:not([hidden])') || document.getElementById('tutorial');

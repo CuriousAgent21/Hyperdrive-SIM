@@ -62,7 +62,11 @@ export function startMusic() {
   }
   audio.onplay = audio.onpause = draw;
   audio.onended = () => load(index + 1);
-  for (const type of ['click', 'keydown', 'touchend']) window.addEventListener(type, play, true);
+  for (const type of ['click', 'keydown', 'touchend', 'introdone']) window.addEventListener(type, play, true);
+
+  // No menu music while the intro sounds play: stop it when the intro starts, and if anything tries to start it again
+  window.addEventListener('introstart', () => audio.pause());
+  audio.addEventListener('play', () => { if (document.body.classList.contains('intro-on')) audio.pause(); });
 
   load(0);
   draw();

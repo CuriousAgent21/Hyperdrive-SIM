@@ -289,36 +289,10 @@
     .loader-bar-fill { background: linear-gradient(90deg, #1fa80a, #39ff14); box-shadow: 0 0 10px rgba(57, 255, 20, .8); }
     .loader-status { color: #78a884; }
 
-    /* ===== INTRO: ribbons, then "PRESENTING / HYPERDRIVE / NOW ONLINE", then static ===== */
-    #intro { position: fixed; inset: 0; z-index: 200; background: #02030a; overflow: hidden; cursor: pointer; }
-    #intro[hidden] { display: none; }
-    #intro canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-    #intro-static { image-rendering: pixelated; opacity: 0; }
-    .intro-t { position: absolute; left: 0; right: 0; text-align: center; font-weight: 900; text-transform: uppercase; color: #eafff0; opacity: 0; pointer-events: none; }
-    #intro-presenting { top: 32%; font-size: clamp(12px, 2vw, 20px); letter-spacing: .6em; text-indent: .6em; }
-    #intro-title { top: 40%; font-size: clamp(34px, 10.5vw, 150px); letter-spacing: .06em; color: var(--accent); white-space: nowrap;
-      text-shadow: 0 0 10px #39ff14, 0 0 40px rgba(57, 255, 20, .6); }
-    #intro-online { bottom: 18%; font-size: clamp(14px, 2.6vw, 28px); letter-spacing: .5em; text-indent: .5em; }
-    .intro-t.fadejig { animation: introjig .9s ease-out forwards; }
-    @keyframes introjig { 0% { opacity: 0; transform: translate(0, 6px); } 15% { opacity: .9; transform: translate(-5px, 0); } 30% { opacity: .3; transform: translate(6px, -2px); }
-      45% { opacity: 1; transform: translate(-3px, 1px); } 60% { transform: translate(3px, 0); } 80% { transform: translate(-1px, 0); } 100% { opacity: 1; transform: none; } }
-    .intro-t.sweep { animation: introsweep .75s cubic-bezier(.12, .9, .2, 1) forwards; }
-    @keyframes introsweep { 0% { opacity: 0; transform: translateX(-110vw) skewX(-24deg); letter-spacing: .5em; }
-      12% { opacity: 1; } 78% { transform: translateX(2vw) skewX(-4deg); letter-spacing: .08em; } 100% { opacity: 1; transform: none; letter-spacing: .06em; } }
-    .intro-t.gone { opacity: 0 !important; animation: none !important; }
-    #intro-skip { position: absolute; right: 16px; bottom: 12px; font-size: 11px; letter-spacing: .2em; color: rgba(234, 255, 240, .35); text-transform: uppercase; }
-    @media (prefers-reduced-motion: reduce) { #intro { display: none !important; } }
   </style>
 </head>
 <body>
-  <div id="intro" hidden>
-    <canvas id="intro-canvas"></canvas>
-    <canvas id="intro-static"></canvas>
-    <div class="intro-t" id="intro-presenting">Presenting</div>
-    <div class="intro-t" id="intro-title">HYPERDRIVE</div>
-    <div class="intro-t" id="intro-online">Now online</div>
-    <div id="intro-skip">tap to skip</div>
-  </div>
+  <div id="intro" hidden></div>
 
   <div id="loading">
     <div class="stars"></div>
@@ -400,6 +374,11 @@
     <button id="tut1" class="btn">How to play</button>
     <button id="more-btn" class="btn small" title="More options">&#8943; More</button>
     <div id="more-menu" hidden>
+      <div class="optlabel">Intro</div>
+      <div class="opts" id="opt-intro">
+        <button data-v="short">Short</button>
+        <button data-v="long">Long</button>
+      </div>
       <div class="optlabel">Arena look</div>
       <div class="opts" id="opt-arena">
         <button data-v="neon">Neon</button>
