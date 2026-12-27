@@ -94,6 +94,7 @@ export class Menus {
     this.input.enabled = which === null;
     this.onScreen?.(which === null);   // true = the match is being played
     this.onShow?.(which);              // the music needs to know which screen is up
+    $('match-mute').hidden = which !== null;   // the sound button is only for the match
     $('end-btn').hidden = which !== null;   // End game is only shown while playing
   }
   showHome() { this.stopCapture(); this.show('home'); $('menu-btn').hidden = true; }

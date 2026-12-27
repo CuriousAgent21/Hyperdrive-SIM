@@ -35,4 +35,11 @@ body.touch #burger[hidden] { display: none; }
 body.touch #menu-btn, body.touch #end-btn { display: none; padding: 7px 12px; font-size: 12px; }
 body.touch.burger-open #menu-btn:not([hidden]) { display: block; top: 52px; right: 10px; z-index: 6; }
 body.touch.burger-open:not(.tutorial) #end-btn:not([hidden]) { display: block; top: 98px; right: 10px; z-index: 6; }
+body.touch #match-mute { right: 60px; top: 10px; padding: 6px 10px; font-size: 15px; }
 @media (orientation: portrait) { body.touch #feed { top: 68px; width: 220px; } }
+/* upright, the scoreboard is wide: the sound button goes under ☰, and Menu / End game open below it */
+@media (orientation: portrait) {
+  body.touch #match-mute { right: 10px; top: 52px; }
+  body.touch.burger-open #menu-btn:not([hidden]) { top: 96px; }
+  body.touch.burger-open:not(.tutorial) #end-btn:not([hidden]) { top: 142px; }
+}
