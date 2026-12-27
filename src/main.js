@@ -207,10 +207,10 @@ async function main() {
   startGamepad({ input, match });                    // game controllers
   let tutorial = null;
   if (autoPlay) {
+    if (tut) document.body.classList.add('tutorial');   // set first, so the music knows this is not a match
     match.start(); paused = false; menus.showPlaying();
     if (tut) {
       document.getElementById('scorebar').style.display = 'none';   // the tutorial has no score
-      document.body.classList.add('tutorial');
       document.getElementById('keys-btn').hidden = true;   // the tutorial cards already show the keys
       tutorial = new Tutorial({ input, keys, match, players: Object.keys(match.players).map(Number), onExit: () => { location.hash = ''; location.reload(); } });
       const mentors = startMentor({ scene, RAPIER, world, makeModel, match, tutorial, cameras, keys });   // the golden guide robot
