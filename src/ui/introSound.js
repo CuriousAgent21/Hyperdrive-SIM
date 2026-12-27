@@ -2,31 +2,32 @@
 // The intro sounds are made in code (Web Audio), so there are no sound files.
 import { INTRO } from '../../config/intro.js';
 
-// An engine rev, worked out one sample at a time. An engine sound is a fast row of little bangs:
-// more bangs per second = higher revs. The revs idle, blip twice, then climb high and drop.
-const REVS = [[0, 35], [0.12, 40], [0.28, 120], [0.45, 55], [0.6, 150], [0.75, 70], [1.35, 210], [1.55, 195], [2.0, 35]];   // [seconds, bangs per second]
+// An engine rev, worked out one sample at a time. It is one smooth note with overtones;
+// a higher note = higher revs. Nothing is pushed past full volume, so it does not crackle.
+const REVS = [[0, 50], [0.2, 55], [0.4, 120], [0.65, 65], [0.85, 145], [1.1, 80], [1.7, 175], [1.9, 165], [2.3, 55]];   // [seconds, pitch in Hz]
 export const REV_SECONDS = REVS[REVS.length - 1][0];
 
 export function revSamples(rate) {
   const data = new Float32Array(Math.round(rate * REV_SECONDS));
-  let phase = 0, part = 1, bang = 1, rumble = 0, k = 0, peak = 0;
+  let f = REVS[0][1], phase = 0, soft = 0, hiss = 0, k = 0, peak = 0;
   for (let i = 0; i < data.length; i++) {
     const t = i / rate;
     while (t > REVS[k + 1][0]) k++;
     const [t0, f0] = REVS[k], [t1, f1] = REVS[k + 1];
-    const f = f0 + (f1 - f0) * (t - t0) / (t1 - t0);              // bangs per second right now
+    f += (f0 + (f1 - f0) * (t - t0) / (t1 - t0) - f) * 30 / rate;   // the revs follow smoothly, like a heavy engine
     phase += f / rate;
-    if (phase >= 1) { phase -= 1; part = -part; bang = 0.75 + Math.random() * 0.5; }   // no two bangs are the same
-    rumble += 0.12 * (Math.random() * 2 - 1 - rumble);            // soft hiss of the exhaust
-    const pop = Math.exp(-phase * 5);                             // each bang starts loud and dies quickly
-    const tone = Math.sin(2 * Math.PI * phase * 2) + 0.6 * Math.sin(2 * Math.PI * phase * 3) + 0.4 * Math.sin(2 * Math.PI * phase * 5);
-    const low = Math.sin(Math.PI * (phase + (part > 0 ? 0 : 1))); // every second bang differs: the "brum" you hear
-    const load = 0.35 + 0.65 * Math.min(1, (f - 30) / 150);       // louder when revving hard
-    const fade = Math.min(1, t / 0.03, (REV_SECONDS - t) / 0.2);
-    data[i] = Math.tanh(2.6 * bang * (pop * (tone + rumble * 6) + 0.7 * low)) * load * fade;
+    let note = 0;
+    for (let h = 1; h <= 8; h++) note += Math.sin(2 * Math.PI * phase * h) / h;   // the note and its overtones
+    note += 0.5 * Math.sin(Math.PI * phase);                        // a note one octave down: the deep "brum"
+    const throb = 1 + 0.25 * Math.sin(Math.PI * phase);             // gentle pulsing
+    hiss += 0.05 * (Math.random() * 2 - 1 - hiss);                  // a little exhaust air
+    soft += (note * throb + hiss - soft) * Math.min(1, 2 * Math.PI * (500 + f * 6) / rate);   // takes off the sharp edge
+    const load = 0.45 + 0.55 * Math.min(1, Math.max(0, (f - 50) / 110));
+    const fade = Math.min(1, t / 0.06, (REV_SECONDS - t) / 0.3);
+    data[i] = soft * load * fade;
     peak = Math.max(peak, Math.abs(data[i]));
   }
-  for (let i = 0; i < data.length; i++) data[i] *= 0.9 / peak;
+  for (let i = 0; i < data.length; i++) data[i] *= 0.8 / peak;      // loudest point stays below the limit
   return data;
 }
 
