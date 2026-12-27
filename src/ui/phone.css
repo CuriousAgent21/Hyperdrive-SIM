@@ -1,0 +1,38 @@
+/* src/ui/phone.css - phones and iPads only (body.touch): smaller buttons and fewer of them */
+
+/* ---------- Home ---------- */
+body.touch #opt-device, body.touch #opt-hint, body.touch #opt-easy [data-v] { display: none !important; }
+body.touch #assist-toggle.lit { border-color: var(--accent); background: rgba(57, 255, 20, .16); }
+body.touch #home #play { font-size: 20px; padding: 11px; width: min(320px, 100%); }
+body.touch #home #opt-setup, body.touch #home-mini { width: min(320px, 100%); }
+body.touch #home-mini { flex-wrap: nowrap; gap: 8px; align-items: stretch; }
+body.touch #home #opt-setup button { padding: 8px 4px; font-size: 12px; }
+body.touch #home #tut1 { order: -1; flex: 1; width: auto; margin: 0; padding: 7px; font-size: 12px; }
+body.touch #account-btn, body.touch #board-btn, body.touch #more-btn.corner { top: 12px; padding: 6px 10px; font-size: 11px; }
+body.touch #account-btn { max-width: 84px; }
+body.touch #board-btn { left: 94px; }
+body.touch #shards-box { top: 10px; right: 100px; height: 30px; padding: 0 8px; }
+body.touch #shards-box svg { width: 20px; height: 20px; }
+body.touch #social .btn { padding: 6px 10px; font-size: 11px; }
+/* the music card becomes one mute button */
+body.touch #music { width: auto; padding: 0; background: none; border: 0; box-shadow: none; }
+body.touch #music b, body.touch #music small, body.touch #music-prev, body.touch #music-play, body.touch #music-next, body.touch #music input { display: none; }
+body.touch #music .row { margin: 0; }
+
+/* ---------- Match ---------- */
+body.touch #speeds { display: none; }   /* the speed is written on the SPEED button */
+body.touch #touch .stick { width: 120px; height: 120px; left: 24px; bottom: 20px; }
+body.touch #touch .knob { width: 48px; height: 48px; margin: -24px 0 0 -24px; }
+body.touch #touch .tb.big { width: 70px; height: 70px; font-size: 13px; }
+body.touch #touch .tb.sq { width: 48px; height: 48px; border-radius: 12px; font-size: 10px; }
+body.touch #touch .tb.round { border-radius: 50%; font-size: 9px; }
+body.touch #touch .tb.pill { width: 44px; height: 30px; border-radius: 15px; font-size: 10px; }
+body.touch #touch .tb.wide { width: 82px; }
+body.touch #touch .tb.star { opacity: .4; }
+body.touch #touch .tb.star.ready { opacity: 1; box-shadow: 0 0 14px #ffb13c; }
+body.touch #burger { position: fixed; right: 10px; top: 10px; z-index: 6; margin: 0; padding: 6px 11px; font-size: 15px; }
+body.touch #burger[hidden] { display: none; }
+body.touch #menu-btn, body.touch #end-btn { display: none; padding: 7px 12px; font-size: 12px; }
+body.touch.burger-open #menu-btn:not([hidden]) { display: block; top: 52px; right: 10px; z-index: 6; }
+body.touch.burger-open:not(.tutorial) #end-btn:not([hidden]) { display: block; top: 98px; right: 10px; z-index: 6; }
+@media (orientation: portrait) { body.touch #feed { top: 68px; width: 220px; } }

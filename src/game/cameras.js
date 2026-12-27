@@ -70,8 +70,11 @@ export class Cameras {
 
   resize(width, height) {
     const split = this.split;
+    // A phone held upright is narrow, so widen the view until your whole robot fits on the screen.
+    const wide = (fov) => (width < height ? Math.min(85, fov * 1.3) : fov);
+    this.driver.fov = wide(CAMERA.driver.fov);
     for (const cam of [this.driver, this.field, this.orbit]) { cam.aspect = width / height; cam.updateProjectionMatrix(); }
-    for (const cam of this.chase) { cam.aspect = split ? width / 2 / height : width / height; cam.updateProjectionMatrix(); }
+    for (const cam of this.chase) { cam.fov = wide(this.chaseCfg.fov); cam.aspect = split ? width / 2 / height : width / height; cam.updateProjectionMatrix(); }
   }
 
   render(renderer, scene) {
