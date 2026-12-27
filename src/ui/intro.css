@@ -20,4 +20,3 @@
 .intro-line.big { font-size: clamp(30px, 10vw, 150px); }
 .intro-word { display: flex; gap: .06em; }
 .intro-letter { display: inline-block; text-align: center; }
-.intro-letter.snap { transform: none !important; transition: transform .12s cubic-bezier(.2, 2, .4, 1); }

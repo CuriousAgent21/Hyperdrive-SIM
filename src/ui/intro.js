@@ -2,8 +2,8 @@
 // The opening animation.
 //   Every visit starts on "Touch to play" (browsers only allow sound after a tap, click or key).
 //   First visit:  the robot draws itself in green lines, turns solid and revs, then grows until we fly
-//                 into its black centre. The title screen opens from there: the letters break up and melt,
-//                 a wave snaps them back one by one, then the Home screen.
+//                 into its black centre. The title screen opens from there, the text expands in,
+//                 then glitches out (breaks up, melts, disappears) and the Home screen shows.
 //   Later visits: the green outline of the robot grows past the screen with a ding.
 // A second tap or key skips. Settings are in config/intro.js.
 // Testing: ?intro (show it again), ?intro=full, ?intro=short, ?nointro (skip).
@@ -146,28 +146,25 @@ function makeTitle(root) {
         inLine.push({ el, ch });
       }
     }
-    inLine.forEach((l, k) => { l.at = inLine.length > 1 ? k / (inLine.length - 1) : 0; });   // 0 = left end, 1 = right end
     letters.push(...inLine);
   });
   // Each block keeps its normal width while it glitches, so the word does not wobble sideways
   let widths = null;
-  // age: seconds since the glitch began. wave: 0..1, letters left of the wave are fixed.
-  const corrupt = (age, wave, newColours) => {
+  // k: 0..1, how far the text is through glitching out. Letters break, melt, then disappear one by one.
+  const glitchOut = (k, newColours) => {
     widths ??= letters.map((l) => l.el.offsetWidth);
     letters.forEach((l, i) => {
       const s = l.el.style;
       s.width = `${widths[i]}px`;
-      if (wave >= 0 && l.at <= wave) {               // snapped back: straight, solid, in the ink colour
-        if (!l.fixed) { l.fixed = true; l.el.textContent = l.ch; s.color = INTRO.ink; l.el.classList.add('snap'); }
-        return;
-      }
-      const sag = clamp(age / 0.9) * (0.25 + 0.75 * ((i * 7) % 10) / 10);   // some letters melt further than others
-      s.transform = `translateY(${(sag * 0.8 + (Math.random() - 0.5) * 0.35).toFixed(2)}em) scaleY(${(1 + sag * 0.5).toFixed(2)})`;
-      l.el.textContent = Math.random() < 0.6 ? pick([...INTRO.glyphs]) : l.ch;
+      const order = ((i * 7) % 11) / 11;                          // a mixed-up order
+      if (k > 0.55 + 0.42 * order) { s.visibility = 'hidden'; return; }
+      const sag = k * (0.4 + order);                              // some letters melt further than others
+      s.transform = `translateY(${(sag * 1.1 + (Math.random() - 0.5) * 0.6 * k).toFixed(2)}em) scaleY(${(1 + sag * 0.7).toFixed(2)})`;
+      l.el.textContent = Math.random() < 0.25 + 0.6 * k ? pick([...INTRO.glyphs]) : l.ch;
       if (newColours) s.color = pick(INTRO.glitchColours);
     });
   };
-  return { page, corrupt };
+  return { page, glitchOut };
 }
 
 export function playIntro(model) {
@@ -181,7 +178,7 @@ export function playIntro(model) {
   if (view) view.canvas.style.opacity = '0';
   const hole = root.appendChild(document.createElement('div'));    // the black centre of the robot
   hole.id = 'intro-hole';
-  const { page, corrupt } = makeTitle(root);
+  const { page, glitchOut } = makeTitle(root);
   const gate = root.appendChild(document.createElement('button'));
   gate.id = 'tapstart';
   gate.textContent = 'Touch to play';
@@ -223,12 +220,15 @@ export function playIntro(model) {
       // the dark centre grows until it is the whole screen, then the title screen opens out of it
       hole.style.transform = `translate(-50%, -50%) scale(${(clamp((rush - 0.25) / 0.75) * 1.05).toFixed(3)})`;
       page.style.clipPath = `circle(${(ease((t - T.page) / 0.45) * 75).toFixed(1)}% at 50% 50%)`;
-      if (t >= T.page) {
-        if (view) view.canvas.style.opacity = '0';
-        once('glitch', () => sound.glitch(T.wave - T.page));
+      // the text grows from the middle to full size, quickly at first and then gently
+      const grow = 1 - (1 - clamp((t - T.page) / 0.7)) ** 3;
+      for (const line of page.children) line.style.transform = `scale(${(0.05 + 0.95 * grow).toFixed(3)})`;
+      if (t >= T.page && view) view.canvas.style.opacity = '0';
+      if (t >= T.leave) {
+        once('glitch', () => sound.glitch(T.end - T.leave));
         if (clock - lastJerk > 0.06) {
           const newColours = clock - lastColour > 0.13;
-          corrupt(t - T.page, t >= T.wave ? (t - T.wave) / (T.locked - T.wave) : -1, newColours);
+          glitchOut((t - T.leave) / (T.end - T.leave), newColours);
           lastJerk = clock; if (newColours) lastColour = clock;
         }
       }
