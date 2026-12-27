@@ -200,6 +200,8 @@
     @keyframes sbpulse { from { transform: scale(1); } to { transform: scale(1.06); } }
     #menu-btn { position: fixed; right: 16px; top: 16px; z-index: 5; }
     #end-btn { position: fixed; right: 92px; top: 16px; z-index: 5; }
+    #match-mute { position: fixed; right: 210px; top: 16px; z-index: 5; }
+    #match-mute[hidden] { display: none; }
     #endconfirm { z-index: 12; }
     body.tutorial #end-btn, body.tutorial #settings-btn, body.tutorial #settings { display: none; }
     #results { border-collapse: collapse; margin: 6px auto 16px; font-size: 14px; }
@@ -330,6 +332,7 @@
     <div class="splitline"></div>
     <div class="splitname right" id="split-2">PLAYER 2</div>
   </div>
+  <button id="match-mute" class="btn small" hidden title="Sound on / off">&#128266;</button>
   <button id="end-btn" class="btn small" hidden title="End the match now (Cmd/Ctrl + Delete)">End game</button>
   <button id="menu-btn" class="btn small" hidden>Menu</button>
   <div id="endconfirm" class="screen" hidden>

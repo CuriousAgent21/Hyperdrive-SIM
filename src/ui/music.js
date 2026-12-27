@@ -42,6 +42,7 @@ export function startMusic() {
   const draw = () => {
     playBtn.textContent = audio.paused ? '\u25B6' : '\u275A\u275A';
     muteBtn.textContent = audio.muted ? '\u{1F507}' : '\u{1F50A}';
+    $('match-mute').textContent = muteBtn.textContent;   // the sound button in the match shows the same
   };
   const load = (i) => {
     index = (i + HOME_TRACKS.length) % HOME_TRACKS.length;
@@ -55,6 +56,7 @@ export function startMusic() {
 
   playBtn.onclick = () => { wanted = audio.paused; if (wanted) play(); else audio.pause(); };
   muteBtn.onclick = () => { audio.muted = !audio.muted; match.muted = audio.muted; save(); draw(); };
+  $('match-mute').onclick = (e) => { e.currentTarget.blur(); muteBtn.onclick(); };   // blur: so Space does not press it again
   slider.oninput = () => { audio.volume = Number(slider.value); save(); };
   for (const [id, step] of [['music-prev', -1], ['music-next', 1]]) {
     $(id).hidden = HOME_TRACKS.length < 2;     // skip buttons appear once there are two or more songs
