@@ -1,6 +1,6 @@
 /* src/ui/home.css - the Home screen with your robot behind the menu */
 body.on-home #home { background: linear-gradient(90deg, rgba(1,6,4,.96) 0%, rgba(1,6,4,.8) 38%, rgba(1,6,4,0) 64%);
-  backdrop-filter: none; align-items: flex-start; text-align: left; padding: 70px 0 72px 64px; }
+  backdrop-filter: none; align-items: flex-start; text-align: left; padding: 40px 0 120px 64px; }
 body.on-home #home h2 { font-size: clamp(36px, 5.2vw, 66px); margin-left: 0; margin-right: 0; letter-spacing: .1em; }
 body.on-home #home > p { font-size: 16px; color: var(--text); margin: 4px 0 20px; }
 #home #play { width: min(430px, 100%); font-size: 28px; padding: 18px; margin: 0 0 14px; flex: none; }
@@ -18,7 +18,8 @@ body.on-home #home > p { font-size: 16px; color: var(--text); margin: 4px 0 20px
 body:not(.on-home) #home-tag, body.side-open #home-tag { display: none; }
 
 /* the match scoreboard and messages stay out of the Home screen */
-body.on-home #scorebar, body.on-home #speeds, body.on-home #feed, body.on-home #keys-btn, body.on-home #sbready { display: none !important; }
+body.on-home #scorebar, body.on-home #speeds, body.on-home #feed, body.on-home #keys-btn, body.on-home #sbready,
+body.on-home #end-btn, body.on-home #menu-btn { display: none !important; }
 
 /* narrow (phone held upright): menu in the middle, darker behind it, no name tag */
 @media (max-width: 800px) {
@@ -33,5 +34,7 @@ body.on-home #scorebar, body.on-home #speeds, body.on-home #feed, body.on-home #
   body.on-home #home > p { margin: 0 0 8px; font-size: 11px; }
   #home #play { font-size: 20px; padding: 10px; margin-bottom: 8px; }
   #home #opt-hint { display: none; }
+  #home #play, #home #opt-setup, #home #tut1 { width: 340px; }
+  #home #tut1 { padding: 8px; }
   #home-tag { display: none; }
 }
