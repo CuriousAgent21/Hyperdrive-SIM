@@ -1,10 +1,11 @@
 // src/ui/intro.js
 // The opening animation.
 //   Every visit starts on "Touch to play" (browsers only allow sound after a tap, click or key).
-//   First visit:  the robot draws itself in green lines, turns solid and revs, then grows until we fly
+//   Long intro:   the robot draws itself in green lines, turns solid and revs, then grows until we fly
 //                 into its black centre. The title screen opens from there, the text expands in,
 //                 then glitches out (breaks up, melts, disappears) and the Home screen shows.
-//   Later visits: the green outline of the robot grows past the screen with the signature notes.
+//   Short intro:  the green outline of the robot grows past the screen with the signature notes.
+// Short is the default; Settings (More) > Intro changes it.
 // A second tap or key skips. Settings are in config/intro.js.
 // Testing: ?intro (show it again), ?intro=full, ?intro=short, ?nointro (skip).
 import * as THREE from 'three';
@@ -13,10 +14,9 @@ import { INTRO } from '../../config/intro.js';
 import { createIntroSound } from './introSound.js';
 
 const VISIT = 'hd.intro';          // sessionStorage: already shown in this visit (tab)
-const SEEN = 'hd.intro.seen';      // localStorage: the full intro has been seen on this device
 
-const read = (store, key) => { try { return window[store].getItem(key); } catch { return null; } };
-const write = (store, key) => { try { window[store].setItem(key, '1'); } catch { /* storage blocked */ } };
+const read = (key) => { try { return sessionStorage.getItem(key); } catch { return null; } };
+const write = (key) => { try { sessionStorage.setItem(key, '1'); } catch { /* storage blocked */ } };
 const clamp = (x) => Math.min(1, Math.max(0, x));
 const ease = (x) => { const c = clamp(x); return c * c * (3 - 2 * c); };
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -25,7 +25,7 @@ export function shouldPlayIntro() {
   if (location.search.includes('nointro')) return false;
   if (location.search.includes('intro')) return true;
   if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-  return !read('sessionStorage', VISIT);
+  return !read(VISIT);
 }
 
 // The robot, its green edge lines, and a camera of its own
@@ -167,10 +167,11 @@ function makeTitle(root) {
   return { page, glitchOut };
 }
 
-export function playIntro(model) {
+// length: 'short' or 'long', chosen in Settings (More)
+export function playIntro(model, length) {
   const root = document.getElementById('intro');
   const forced = /intro=(full|short)/.exec(location.search)?.[1];
-  const full = forced ? forced === 'full' : !read('localStorage', SEEN);
+  const full = forced ? forced === 'full' : length === 'long';
   root.innerHTML = '';
   root.hidden = false;
   document.body.classList.add('intro-on');         // the game pauses its drawing and music meanwhile
@@ -190,7 +191,7 @@ export function playIntro(model) {
 
     const finish = () => {
       if (finished) return; finished = true;
-      write('sessionStorage', VISIT);
+      write(VISIT);
       window.removeEventListener('keydown', onKey, true);
       window.removeEventListener('resize', view?.resize);
       document.body.classList.remove('intro-on');
@@ -260,7 +261,6 @@ export function playIntro(model) {
       if (started) return; started = true;
       window.dispatchEvent(new Event('introstart'));   // the menu music stops while the intro sounds play
       sound = createIntroSound();
-      write('localStorage', SEEN);
       gate.remove();
       const skip = root.appendChild(document.createElement('button'));
       skip.id = 'intro-skip';
