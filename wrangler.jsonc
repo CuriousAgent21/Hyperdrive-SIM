@@ -1,6 +1,7 @@
 {
   "name": "play",
   "compatibility_date": "2026-12-18",
+  "previews": {},
   "build": {
     "command": "npm run build"
   },
