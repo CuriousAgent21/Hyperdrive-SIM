@@ -8,6 +8,7 @@ import { loadKeys, listenKeys } from './game/keymap.js';
 import { applySavedSettings, startSettings, settingsAccess } from './ui/settings.js';
 import { createWorld, FixedClock } from './game/world.js';
 import { buildField } from './game/fieldBuild.js';
+import { createLooks } from './game/looks.js';
 import { startSidebar } from './ui/sidebar.js';
 import { startKeyShow } from './ui/keyshow.js';
 import { CAMERA } from '../config/camera.js';
@@ -78,7 +79,8 @@ async function main() {
   const scene = new THREE.Scene();
   scene.background = makeSpaceBackground();
   scene.add(makeStarfield());
-  scene.add(new THREE.HemisphereLight(0xeaf0ff, 0x5a6075, 1.7));
+  const hemisphere = new THREE.HemisphereLight(0xeaf0ff, 0x5a6075, 1.7);
+  scene.add(hemisphere);
   const sun = new THREE.DirectionalLight(0xffffff, 2.8);
   sun.position.set(2.5, 5, -1.5);
   sun.castShadow = true;
@@ -122,6 +124,8 @@ async function main() {
   input.enabled = false;
   const match = new Match({ scene, RAPIER, world, makeModel, mode: options.mode, setup: options.setup, input });
   const p1 = match.players[1];
+  const looks = createLooks({ scene, arena: arenaModel.group, match, lights: { hemisphere, sun, squad: [redGlow, blueGlow] } });
+  looks.set(options.arena);
   const activeSet = Object.keys(match.players).length > 1 ? 'two' : 'one';
   const keys = keysets[activeSet];
   input.setKeymap(listenKeys(keys, activeSet));
@@ -157,6 +161,7 @@ async function main() {
       menus.showPlaying();
     },
     onAgain: () => restart(options),
+    onLook: (name) => looks.set(name),
     onHome: () => { paused = true; },
     onScreen: (playing) => settingsAccess(playing, testMode),
     onKeysChanged: (set) => { if (set === activeSet) input.setKeymap(listenKeys(keysets[set], set)); hud.showKeys(); },
@@ -223,6 +228,7 @@ async function main() {
     last = now;
     if (!paused || !match.started) clock.advance(dt);
     match.frame(paused && match.started ? 0 : dt);
+    looks.update();
     menus.updateBar(match);
     if (tutorial) tutorial.update(dt);
     if (assist) assist.update();
