@@ -2,9 +2,14 @@
 export const INTRO = {
   lines: ['PRESENTING', 'HYPERDRIVE', 'NOW ONLINE'],   // small, big, small
   green: 0x39ff14,                                     // colour of the robot outline
-  glitchColours: ['#39ff14', '#ff2bd6', '#00e5ff', '#ffe14d', '#ff5a3c', '#ffffff'],
+  background: '#ffffff',                               // the screen the title appears on
+  ink: '#000000',                                      // colour of the finished title
+  glitchColours: ['#19c900', '#ff2bd6', '#00a8ff', '#ff9500', '#ff3b30', '#8a2bff'],
+  glyphs: '\u2588\u2593\u2592\u2591#/?*01',                 // what a broken letter turns into
   // Full intro (first visit): the second at which each part STARTS
-  full: { draw: 0, solid: 1.8, morph: 2.9, glitch: 3.5, settle: 4.9, black: 5.3, end: 5.7 },
+  //   draw: lines appear   solid: robot fills in and revs   outline: back to lines   rush: zoom into its centre
+  //   page: the title screen opens from that centre   wave: letters snap into place one after another
+  full: { draw: 0, solid: 1.8, outline: 2.9, rush: 3.3, page: 4.5, wave: 5.8, locked: 6.4, end: 7.1 },
   // Short intro (later visits): length in seconds
   short: { end: 1.6 },
   sfxVolume: 0.5,   // 0 = silent, 1 = loudest

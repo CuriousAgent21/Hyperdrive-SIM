@@ -1,8 +1,9 @@
 // src/ui/intro.js
 // The opening animation.
 //   Every visit starts on "Touch to play" (browsers only allow sound after a tap, click or key).
-//   First visit:  the robot draws itself in green lines, turns solid and revs, fades into the title,
-//                 the letters glitch, everything goes black, then the Home screen.
+//   First visit:  the robot draws itself in green lines, turns solid and revs, then grows until we fly
+//                 into its black centre. The title screen opens from there: the letters break up and melt,
+//                 a wave snaps them back one by one, then the Home screen.
 //   Later visits: the green outline of the robot grows past the screen with a ding.
 // A second tap or key skips. Settings are in config/intro.js.
 // Testing: ?intro (show it again), ?intro=full, ?intro=short, ?nointro (skip).
@@ -126,12 +127,15 @@ function makeRobotView(root, model) {
 
 // The title, with every letter in its own block. Spaces are just gaps.
 function makeTitle(root) {
-  const title = root.appendChild(document.createElement('div'));
-  title.id = 'intro-title';
+  const page = root.appendChild(document.createElement('div'));
+  page.id = 'intro-page';
+  page.style.background = INTRO.background;
+  page.style.color = INTRO.ink;
   const letters = [];
   INTRO.lines.forEach((text, i) => {
-    const line = title.appendChild(document.createElement('div'));
+    const line = page.appendChild(document.createElement('div'));
     line.className = i === 1 ? 'intro-line big' : 'intro-line';
+    const inLine = [];
     for (const word of text.split(' ')) {
       const w = line.appendChild(document.createElement('span'));
       w.className = 'intro-word';
@@ -139,27 +143,31 @@ function makeTitle(root) {
         const el = w.appendChild(document.createElement('span'));
         el.className = 'intro-letter';
         el.textContent = ch;
-        letters.push({ el, ch });
+        inLine.push({ el, ch });
       }
     }
+    inLine.forEach((l, k) => { l.at = inLine.length > 1 ? k / (inLine.length - 1) : 0; });   // 0 = left end, 1 = right end
+    letters.push(...inLine);
   });
   // Each block keeps its normal width while it glitches, so the word does not wobble sideways
   let widths = null;
-  const reset = () => { for (const l of letters) { l.el.textContent = l.ch; l.el.style.cssText = ''; } widths = null; };
-  // strength 1 = wild, 0 = still. Letters stay lit all the time (no on/off flashing).
-  const jerk = (strength, newColours) => {
+  // age: seconds since the glitch began. wave: 0..1, letters left of the wave are fixed.
+  const corrupt = (age, wave, newColours) => {
     widths ??= letters.map((l) => l.el.offsetWidth);
-    for (const [i, l] of letters.entries()) {
+    letters.forEach((l, i) => {
       const s = l.el.style;
       s.width = `${widths[i]}px`;
-      s.transform = `translateY(${((Math.random() - 0.5) * 1.5 * strength).toFixed(2)}em) scaleY(${(1 + (Math.random() - 0.5) * 0.7 * strength).toFixed(2)})`;
-      l.el.textContent = Math.random() < 0.18 * strength ? pick([...'#%&$@!?01<>/\\=']) : l.ch;
-      if (!newColours) continue;
-      s.color = pick(INTRO.glitchColours);
-      s.textShadow = `${(Math.random() * 6 - 3).toFixed(1)}px 0 ${pick(INTRO.glitchColours)}, 0 0 12px currentColor`;
-    }
+      if (wave >= 0 && l.at <= wave) {               // snapped back: straight, solid, in the ink colour
+        if (!l.fixed) { l.fixed = true; l.el.textContent = l.ch; s.color = INTRO.ink; l.el.classList.add('snap'); }
+        return;
+      }
+      const sag = clamp(age / 0.9) * (0.25 + 0.75 * ((i * 7) % 10) / 10);   // some letters melt further than others
+      s.transform = `translateY(${(sag * 0.8 + (Math.random() - 0.5) * 0.35).toFixed(2)}em) scaleY(${(1 + sag * 0.5).toFixed(2)})`;
+      l.el.textContent = Math.random() < 0.6 ? pick([...INTRO.glyphs]) : l.ch;
+      if (newColours) s.color = pick(INTRO.glitchColours);
+    });
   };
-  return { title, jerk, reset };
+  return { page, corrupt };
 }
 
 export function playIntro(model) {
@@ -171,7 +179,9 @@ export function playIntro(model) {
   document.body.classList.add('intro-on');         // the game pauses its drawing and music meanwhile
   const view = makeRobotView(root, model);
   if (view) view.canvas.style.opacity = '0';
-  const { title, jerk, reset } = makeTitle(root);
+  const hole = root.appendChild(document.createElement('div'));    // the black centre of the robot
+  hole.id = 'intro-hole';
+  const { page, corrupt } = makeTitle(root);
   const gate = root.appendChild(document.createElement('button'));
   gate.id = 'tapstart';
   gate.textContent = 'Touch to play';
@@ -198,26 +208,30 @@ export function playIntro(model) {
 
     const fullFrame = (t) => {
       const T = INTRO.full;
-      const morph = ease((t - T.morph) / (T.glitch - T.morph));
-      if (view) {
-        const solid = ease((t - T.solid) / 0.5);
-        const revving = t > T.solid + 0.2 && t < T.morph;
-        view.canvas.style.opacity = String(1 - morph);
-        view.canvas.style.transform = `scale(${1 - 0.25 * morph}, ${1 - 0.8 * morph})`;   // squashes into the title line
-        if (morph < 1) view.draw({ angle: 0.75 - 0.3 * ease(t / T.morph), lift: 0.42, near: 1.08, drawn: ease((t - T.draw) / (T.solid - T.draw)),
-          solid, outline: 1 - 0.8 * solid, shake: revving ? (Math.random() - 0.5) * 0.008 : 0, spin: t > T.solid ? (t - T.solid) ** 2 * 14 : 0 });
+      const back = ease((t - T.outline) / (T.rush - T.outline));          // solid fades back to lines
+      const rush = clamp((t - T.rush) / (T.page - T.rush)) ** 2;          // slow at first, then very fast
+      if (view && t < T.page) {
+        const solid = ease((t - T.solid) / 0.5) * (1 - back);
+        const revving = t > T.solid + 0.2 && t < T.outline;
+        const turn = ease((t - T.outline) / (T.rush + 0.3 - T.outline));  // swings round to face us
+        view.canvas.style.opacity = '1';
+        view.draw({ angle: (0.75 - 0.3 * ease(t / T.outline)) * (1 - turn), lift: 0.42, near: 1.08 * (1 - 0.97 * rush),
+          drawn: ease((t - T.draw) / (T.solid - T.draw)), solid, outline: 1 - 0.8 * solid,
+          shake: revving ? (Math.random() - 0.5) * 0.008 : 0, spin: t > T.solid ? (t - T.solid) ** 2 * 14 : 0 });
       }
       if (t >= T.solid) once('rev', () => sound.rev());
-      title.style.opacity = String(t >= T.black ? 0 : morph);
-      if (t >= T.glitch && t < T.settle) {
-        once('glitch', () => sound.glitch(T.settle - T.glitch));
-        if (clock - lastJerk > 0.055) {
+      // the dark centre grows until it is the whole screen, then the title screen opens out of it
+      hole.style.transform = `translate(-50%, -50%) scale(${(clamp((rush - 0.25) / 0.75) * 1.05).toFixed(3)})`;
+      page.style.clipPath = `circle(${(ease((t - T.page) / 0.45) * 75).toFixed(1)}% at 50% 50%)`;
+      if (t >= T.page) {
+        if (view) view.canvas.style.opacity = '0';
+        once('glitch', () => sound.glitch(T.wave - T.page));
+        if (clock - lastJerk > 0.06) {
           const newColours = clock - lastColour > 0.13;
-          jerk(1 - 0.5 * (t - T.glitch) / (T.settle - T.glitch), newColours);
+          corrupt(t - T.page, t >= T.wave ? (t - T.wave) / (T.locked - T.wave) : -1, newColours);
           lastJerk = clock; if (newColours) lastColour = clock;
         }
       }
-      if (t >= T.settle) once('settle', reset);
       return t >= T.end;
     };
 
