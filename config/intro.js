@@ -12,5 +12,5 @@ export const INTRO = {
   full: { draw: 0, solid: 1.8, outline: 3.6, rush: 4.0, page: 5.2, leave: 6.5, end: 7.7 },
   // Short intro (later visits): length in seconds
   short: { end: 1.6 },
-  sfxVolume: 0.5,   // 0 = silent, 1 = loudest
+  sfxVolume: 0.6,   // 0 = silent, 1 = loudest
 };

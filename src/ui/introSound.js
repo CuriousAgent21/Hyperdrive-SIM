@@ -1,41 +1,77 @@
 // src/ui/introSound.js
-// The intro sounds are made in code (Web Audio), so there are no sound files.
+// The intro sounds are made in code, one sample at a time, so there are no sound files.
+// Each function in CUES returns the samples of one sound. `rate` = samples per second.
 import { INTRO } from '../../config/intro.js';
 
-// An engine rev, worked out one sample at a time. It is one smooth note with overtones;
-// a higher note = higher revs. Nothing is pushed past full volume, so it does not crackle.
-const REVS = [[0, 50], [0.2, 55], [0.4, 120], [0.65, 65], [0.85, 145], [1.1, 80], [1.7, 175], [1.9, 165], [2.3, 55]];   // [seconds, pitch in Hz]
-export const REV_SECONDS = REVS[REVS.length - 1][0];
-
-export function revSamples(rate) {
-  const data = new Float32Array(Math.round(rate * REV_SECONDS));
-  let f = REVS[0][1], phase = 0, soft = 0, hiss = 0, k = 0, peak = 0;
-  for (let i = 0; i < data.length; i++) {
-    const t = i / rate;
-    while (t > REVS[k + 1][0]) k++;
-    const [t0, f0] = REVS[k], [t1, f1] = REVS[k + 1];
-    f += (f0 + (f1 - f0) * (t - t0) / (t1 - t0) - f) * 30 / rate;   // the revs follow smoothly, like a heavy engine
-    phase += f / rate;
-    let note = 0;
-    for (let h = 1; h <= 8; h++) note += Math.sin(2 * Math.PI * phase * h) / h;   // the note and its overtones
-    note += 0.5 * Math.sin(Math.PI * phase);                        // a note one octave down: the deep "brum"
-    const throb = 1 + 0.25 * Math.sin(Math.PI * phase);             // gentle pulsing
-    hiss += 0.05 * (Math.random() * 2 - 1 - hiss);                  // a little exhaust air
-    soft += (note * throb + hiss - soft) * Math.min(1, 2 * Math.PI * (500 + f * 6) / rate);   // takes off the sharp edge
-    const load = 0.45 + 0.55 * Math.min(1, Math.max(0, (f - 50) / 110));
-    const fade = Math.min(1, t / 0.06, (REV_SECONDS - t) / 0.3);
-    data[i] = soft * load * fade;
-    peak = Math.max(peak, Math.abs(data[i]));
-  }
-  for (let i = 0; i < data.length; i++) data[i] *= 0.8 / peak;      // loudest point stays below the limit
+const S = (x) => Math.sin(2 * Math.PI * x);
+const noise = () => Math.random() * 2 - 1;
+// quick start, then fades away: bigger `decay` = shorter sound
+const env = (t, length, decay) => Math.max(0, Math.min(1, t / 0.003, (length - t) / 0.01)) * Math.exp(-t * decay);
+// make an empty strip of `length` seconds, then add parts into it: add(start, length, (t) => value)
+function strip(rate, length, build) {
+  const data = new Float32Array(Math.round(rate * length));
+  build((at, dur, fn) => {
+    const start = Math.round(at * rate);
+    for (let i = 0; i < dur * rate && start + i < data.length; i++) data[start + i] += fn(i / rate);
+  });
   return data;
 }
+
+export const CUES = {
+  // Green lines draw: soft ticks that climb in pitch
+  ticks: (rate) => strip(rate, 1.75, (add) => {
+    for (let i = 0; i < 15; i++) {
+      const f = 700 * 2 ** (i / 9);
+      add(i * 0.115, 0.06, (t) => (S(f * t) + 0.3 * S(2.7 * f * t)) * env(t, 0.06, 70) * 0.22);
+    }
+  }),
+  // Robot turns solid: metal "clunk-click"
+  clunk: (rate) => strip(rate, 0.5, (add) => {
+    for (const [at, loud] of [[0, 0.55], [0.16, 0.4]]) {
+      let n = 0;
+      add(at, 0.3, (t) => {
+        n += 0.5 * (noise() - n);
+        const metal = [310, 523, 877, 1409, 2210].reduce((sum, f, i) => sum + S(f * t) * Math.exp(-t * (18 + i * 7)), 0);
+        return (n * Math.exp(-t * 90) * 1.2 + metal * 0.35) * loud * Math.min(1, t / 0.002);
+      });
+    }
+  }),
+  // Flying into the centre: rushing air that rises, then stops short
+  rush: (rate) => strip(rate, 1.15, (add) => {
+    let a = 0, b = 0;
+    add(0, 1.15, (t) => {
+      const k = Math.min(0.9, 6.28 * 250 * 22 ** (t / 1.15) / rate);
+      a += k * (noise() - a); b += k * (a - b);
+      return (a - b) * (t / 1.15) ** 2 * 1.1 * Math.min(1, (1.15 - t) / 0.015);
+    });
+  }),
+  // The signature: three rising notes and a bright hit
+  signature: (rate) => strip(rate, 1.7, (add) => {
+    [659.25, 830.61, 1318.5].forEach((f, i) => {
+      const length = i === 2 ? 1.4 : 0.5;
+      add(i * 0.13, length, (t) => (S(f * t) + 0.5 * S(2 * f * t) * Math.exp(-t * 5) + 0.2 * S(3 * f * t) * Math.exp(-t * 9))
+        * env(t, length, i === 2 ? 2.6 : 7) * 0.28);
+    });
+    let n = 0;
+    add(0.26, 0.6, (t) => {
+      n += 0.7 * (noise() - n);
+      return (n * 0.25 * Math.exp(-t * 14) + S(220 * t) * 0.45 * Math.exp(-t * 7)) * Math.min(1, t / 0.003);
+    });
+  }),
+  // Text glitches out: short digital stutters
+  stutter: (rate) => strip(rate, 1.2, (add) => {
+    for (let at = 0; at < 1.15; at += 0.085) {
+      const f = 300 + Math.random() * 1800, length = 0.025 + Math.random() * 0.03;
+      add(at, length, (t) => Math.sign(S(f * t)) * 0.09 * env(t, length, 10));
+    }
+  }),
+};
 
 export function createIntroSound() {
   let muted = false;
   try { muted = !!JSON.parse(localStorage.getItem('hyperdrive.music.v1') || '{}').muted; } catch { /* storage blocked */ }
   const AC = window.AudioContext || window.webkitAudioContext;
-  if (muted || !AC) return { rev() {}, glitch() {}, ding() {}, stop() {} };
+  if (muted || !AC) return { play() {}, stop() {} };
 
   const ctx = new AC();               // made inside the first tap, so the browser allows sound
   ctx.resume().catch(() => {});
@@ -43,44 +79,15 @@ export function createIntroSound() {
   out.gain.value = INTRO.sfxVolume;
   out.connect(ctx.destination);
 
-  // One note: it starts at `at` seconds from now, slides through `freqs`, and fades away.
-  const tone = (type, freqs, at, length, volume, target = out) => {
-    const t = ctx.currentTime + at;
-    const osc = ctx.createOscillator(), gain = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freqs[0], t);
-    freqs.slice(1).forEach((f, i) => osc.frequency.exponentialRampToValueAtTime(f, t + length * (i + 1) / (freqs.length - 1)));
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.exponentialRampToValueAtTime(volume, t + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
-    osc.connect(gain).connect(target);
-    osc.start(t); osc.stop(t + length + 0.05);
-  };
-
   return {
-    // Engine rev (see revSamples above)
-    rev() {
-      const samples = revSamples(ctx.sampleRate);
+    play(name) {
+      const samples = CUES[name](ctx.sampleRate);
       const buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
       buffer.copyToChannel(samples, 0);
       const source = ctx.createBufferSource();
       source.buffer = buffer;
       source.connect(out);
       source.start();
-    },
-    // Broken-computer beeps while the letters glitch out
-    glitch(length) {
-      for (let at = 0; at < length; at += 0.07) {
-        const f = 120 + Math.random() * 1800;
-        tone('square', [f, f * (Math.random() < 0.5 ? 0.5 : 1.5)], at, 0.05, 0.07);
-      }
-    },
-    // Short intro: a deep thump, then a bright ding that rings out
-    ding() {
-      tone('sine', [110, 42], 0, 0.5, 0.9);
-      tone('sine', [880, 880], 0.14, 1.3, 0.35);
-      tone('sine', [1318.5, 1318.5], 0.14, 1.1, 0.2);
-      tone('triangle', [2637, 2637], 0.14, 0.5, 0.07);
     },
     stop() { ctx.close().catch(() => {}); },
   };

@@ -4,7 +4,7 @@
 //   First visit:  the robot draws itself in green lines, turns solid and revs, then grows until we fly
 //                 into its black centre. The title screen opens from there, the text expands in,
 //                 then glitches out (breaks up, melts, disappears) and the Home screen shows.
-//   Later visits: the green outline of the robot grows past the screen with a ding.
+//   Later visits: the green outline of the robot grows past the screen with the signature notes.
 // A second tap or key skips. Settings are in config/intro.js.
 // Testing: ?intro (show it again), ?intro=full, ?intro=short, ?nointro (skip).
 import * as THREE from 'three';
@@ -216,7 +216,10 @@ export function playIntro(model) {
           drawn: ease((t - T.draw) / (T.solid - T.draw)), solid, outline: 1 - 0.8 * solid,
           shake: revving ? (Math.random() - 0.5) * 0.008 : 0, spin: t > T.solid ? (t - T.solid) ** 2 * 14 : 0 });
       }
-      if (t >= T.solid) once('rev', () => sound.rev());
+      once('ticks', () => sound.play('ticks'));
+      if (t >= T.solid) once('clunk', () => sound.play('clunk'));
+      if (t >= T.page - 1.3) once('rush', () => sound.play('rush'));        // ends just before the title
+      if (t >= T.page) once('signature', () => sound.play('signature'));
       // the dark centre grows until it is the whole screen, then the title screen opens out of it
       hole.style.transform = `translate(-50%, -50%) scale(${(clamp((rush - 0.25) / 0.75) * 1.05).toFixed(3)})`;
       page.style.clipPath = `circle(${(ease((t - T.page) / 0.45) * 75).toFixed(1)}% at 50% 50%)`;
@@ -225,7 +228,7 @@ export function playIntro(model) {
       for (const line of page.children) line.style.transform = `scale(${(0.05 + 0.95 * grow).toFixed(3)})`;
       if (t >= T.page && view) view.canvas.style.opacity = '0';
       if (t >= T.leave) {
-        once('glitch', () => sound.glitch(T.end - T.leave));
+        once('stutter', () => sound.play('stutter'));
         if (clock - lastJerk > 0.06) {
           const newColours = clock - lastColour > 0.13;
           glitchOut((t - T.leave) / (T.end - T.leave), newColours);
@@ -237,7 +240,7 @@ export function playIntro(model) {
 
     const shortFrame = (t) => {
       const k = t / INTRO.short.end;
-      once('ding', () => sound.ding());
+      once('signature', () => sound.play('signature'));
       if (!view) return true;
       const rush = clamp((k - 0.2) / 0.7) ** 2;      // waits a moment, then rushes at you
       view.canvas.style.opacity = String(ease(k / 0.12) * (1 - ease((k - 0.82) / 0.18)));
@@ -255,6 +258,7 @@ export function playIntro(model) {
     let started = false;
     const start = () => {
       if (started) return; started = true;
+      window.dispatchEvent(new Event('introstart'));   // the menu music stops while the intro sounds play
       sound = createIntroSound();
       write('localStorage', SEEN);
       gate.remove();

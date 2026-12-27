@@ -35,6 +35,7 @@ export function startMusic() {
   const onMenus = () => screen === 'home' || screen === 'mappingscreen';
   const start = (a) => { if (a.paused) a.play().catch(() => { /* blocked until the first click, or no file */ }); };
   const play = () => {
+    if (document.body.classList.contains('intro-on')) return;   // no music while the intro sounds play
     if (screen === null) start(match);
     else if (wanted && onMenus()) start(audio);
   };
@@ -62,6 +63,8 @@ export function startMusic() {
   audio.onplay = audio.onpause = draw;
   audio.onended = () => load(index + 1);
   for (const type of ['click', 'keydown', 'touchend', 'introdone']) window.addEventListener(type, play, true);
+
+  window.addEventListener('introstart', () => audio.pause());
 
   load(0);
   draw();
