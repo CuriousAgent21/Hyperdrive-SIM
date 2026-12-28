@@ -413,7 +413,8 @@ export class Bot {
         // Open as soon as the ring would drop onto the pole (the same test that makes the pole glow green in Assist Mode)
         const q = claw.held.mesh.position;
         const green = alignedPole([pole], q.x, q.y, q.z, PHYSICS.core.placeAssist, FIELD.core.thickness / 2);
-        if (ok && (green || dg < 0.007)) { this.drive(0, 0); r.setClaw(false); this.set('release', pole); break; }
+        const lv = r.body.linvel(), still = Math.hypot(lv.x, lv.z) < 0.03;   // a moving robot would carry the ring past the pole
+        if (ok && ((green && still) || dg < 0.007)) { this.drive(0, 0); r.setClaw(false); this.set('release', pole); break; }
         if (Math.abs(err) > 0.06) { this.drive(ahead < 0 ? -0.15 : 0, clamp(err * 2.5, -0.5, 0.5)); }
         else this.drive(clamp(ahead * 3, -0.25, 0.25), clamp(err * 2.5, -0.4, 0.4));
         if (this.t > 7) {                         // could not line up: let go anyway if close, else give up
