@@ -34,6 +34,7 @@ import { startAccount } from './ui/account.js';
 import { startShards } from './ui/shards.js';
 import { startBoard } from './ui/board.js';
 import { matchFacts } from './game/rewards.js';
+import { startPopups } from './ui/popups.js';
 import { playIntro, shouldPlayIntro } from './ui/intro.js';
 import { DEVICES } from '../config/device.js';
 import { EASY } from '../config/easy.js';
@@ -145,6 +146,7 @@ async function main() {
   const hud = new Hud({ robot: robotModel.status, arena: arenaModel.status, keysets, players: Object.keys(match.players).map(Number), easy });
   const assist = easy ? new Assist({ robots: Object.values(match.players), elements: match.elements }) : null;   // green pole glow
   const testMode = options.testMode === 'on' && !tut;
+  const popups = startPopups({ setup: options.setup, difficulty: options.difficulty, assist: easy });   // "+5 CORE" under the timer
   document.getElementById('testbadge').hidden = !testMode;
   const restart = (opts) => { location.hash = '#play'; location.reload(); void opts; };
   let paused = true;
@@ -239,6 +241,7 @@ async function main() {
     if (assist) assist.update();
     if (touch) { touch.show(input.enabled && !match.ended); touch.update(match); }
     menus.updateFeed(match);
+    popups.update(match);
     hud.update({ cameraMode: cameras.mode, match });
     if (match.ended && !overShown) {
       overShown = true; paused = true; menus.showOver(match);
