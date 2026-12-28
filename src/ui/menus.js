@@ -3,7 +3,6 @@
 
 import { KEY_LABELS, PLAYER_ACTIONS, KEYSETS } from '../../config/controls.js';
 import { PHYSICS } from '../../config/physics.js';
-import { STARBURST } from '../../config/rules.js';
 import { rebind, keyName, saveKeys, p1Only } from '../game/keymap.js';
 import { starburstThreshold } from '../game/scoring.js';
 import { DEVICES } from '../../config/device.js';
@@ -179,12 +178,16 @@ export class Menus {
       const s = match.score[sq];
       $(`score-${sq}`).textContent = s.total;
       const sb = $(`sb-${sq}`);
-      if (match.starburst[sq].active) { sb.textContent = 'STARBURST ACTIVE'; sb.classList.add('on'); }
-      else {
-        sb.classList.remove('on');
-        sb.textContent = s.payloadScored
-          ? `CORE ${s.coresScored}/${STARBURST.threshold} - button at ${starburstThreshold(true)}`
-          : `STARBURST ${s.coresScored}/${STARBURST.threshold}`;
+      // The bar needs 10 CORE, or 4 once your Payload is SCORED in the Drop Zone (manual 4.5.1)
+      const need = starburstThreshold(s.payloadScored);
+      const have = Math.min(s.coresScored, need);
+      const active = match.starburst[sq].active;
+      const key = `${active} ${have}/${need}`;
+      if (sb.dataset.key !== key) {                 // only redraw when something changed
+        sb.dataset.key = key;
+        sb.classList.toggle('on', active);
+        sb.innerHTML = active ? 'STARBURST ACTIVE'
+          : `STARBURST ${have}/${need}<span class="sbbar">${Array.from({ length: need }, (_, i) => `<i class="${i < have ? 'on' : ''}"></i>`).join('')}</span>`;
       }
     }
     // Pop-up: "STARBURST READY - press SPACE" while a person's Squad may press the button (a Payload is scored and it has enough CORE)
