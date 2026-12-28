@@ -2,6 +2,7 @@
 // Small "+5 CORE  +5 SHARDS" pop-ups under the timer when you score (1 player, or Practice alone).
 import './popups.css';
 import { matchFacts, computeRewards } from '../game/rewards.js';
+import { MULTIPLIERS } from '../../config/rewards.js';
 
 export function startPopups({ setup, difficulty, assist }) {
   const box = document.body.appendChild(document.createElement('div'));
@@ -15,13 +16,15 @@ export function startPopups({ setup, difficulty, assist }) {
     setTimeout(() => el.remove(), 1600);
   };
 
-  // Shards for what you have done so far, BEFORE the end-of-match multipliers (win, bot level, Assist).
+  // Shards for what you have done so far, counting bot level and Assist Mode.
+  // The win / draw / loss multiplier is added on the end screen, because nobody knows the result yet.
+  const bonus = (setup === 'solo' ? MULTIPLIERS.practice : MULTIPLIERS.difficulty[difficulty]) * (assist ? MULTIPLIERS.assist : 1);
   // "Finished" and "No fouls" are left out: they are only known at the end.
   const shardsNow = (match) => {
     const facts = matchFacts(match, { setup, difficulty, assist });
     if (!facts) return 0;
     const all = computeRewards({ ...facts, noFouls: false }).items;
-    return all.slice(1).reduce((sum, item) => sum + item.shards, 0);      // the first item is "Finished the match"
+    return Math.round(all.slice(1).reduce((sum, item) => sum + item.shards, 0) * bonus);   // the first item is "Finished the match"
   };
 
   return {
