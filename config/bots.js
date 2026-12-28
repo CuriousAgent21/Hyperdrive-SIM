@@ -29,7 +29,7 @@ export const BOT = {
   giveWayAfter: 2,             // s a bot may stand still right next to a person's robot before it backs off and goes round
   humanSpace: 0.75,            // m, bots push away from a robot a person drives inside this distance (a bit firmer than for bots)
   poleExtraClearance: 0.08,    // m of extra room bots keep round a pole that already has rings on it
-  stationKeepOut: 0.05,        // m of extra gap (on top of the robot's half-width), bots keep this from a Space Station until LEVEL UP (so they don't climb it or get stuck under it)
+  stationKeepOut: 0.01,        // m of extra gap (on top of the robot's half-width), bots keep this from a Space Station until LEVEL UP (so they don't climb it or get stuck under it)
   dockRetryAfter: 20,          // s: a bot that has not got onto its Space Station after this long tries from the other end
   redockAfter: 2.5,            // s: a docked bot that is not on the platform any more goes and docks again
   dockStartsAfterLevelUp: 2,   // s after LEVEL UP starts, bots go to their Space Station
