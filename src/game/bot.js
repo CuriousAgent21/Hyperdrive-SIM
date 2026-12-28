@@ -12,6 +12,7 @@ import { FIELD } from '../../config/field.js';
 import { MATCH } from '../../config/rules.js';
 import { BOT } from '../../config/bots.js';
 import { poleOfRing } from './scoring.js';
+import { alignedPole } from './assist.js';
 import { INNER, inSourceZone, inDropZone, stationCentre, stationRects, circleInside } from './geometry.js';
 
 const DEG = Math.PI / 180;
@@ -409,7 +410,10 @@ export class Bot {
         const ahead = (pole.x - g.x) * f.x + (pole.z - g.z) * f.z;         // + = pole still in front of the claw
         const side = (pole.x - g.x) * f.z - (pole.z - g.z) * f.x;
         const err = wrap(Math.atan2(pole.x - p.x, pole.z - p.z) - p.yaw);
-        if (dg < 0.007 && ok) { this.drive(0, 0); r.setClaw(false); this.set('release', pole); break; }
+        // Open as soon as the ring would drop onto the pole (the same test that makes the pole glow green in Assist Mode)
+        const q = claw.held.mesh.position;
+        const green = alignedPole([pole], q.x, q.y, q.z, PHYSICS.core.placeAssist, FIELD.core.thickness / 2);
+        if (ok && (green || dg < 0.007)) { this.drive(0, 0); r.setClaw(false); this.set('release', pole); break; }
         if (Math.abs(err) > 0.06) { this.drive(ahead < 0 ? -0.15 : 0, clamp(err * 2.5, -0.5, 0.5)); }
         else this.drive(clamp(ahead * 3, -0.25, 0.25), clamp(err * 2.5, -0.4, 0.4));
         if (this.t > 7) {                         // could not line up: let go anyway if close, else give up
