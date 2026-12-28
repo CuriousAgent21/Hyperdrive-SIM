@@ -400,13 +400,14 @@ export class SpaceStation {
 
   get level() { return Math.abs(this.tiltDeg) <= this.S.balancedDeg; }
 
-  // Which robots are standing on the platform (all four corners over it, and up at platform height).
+  // Which robots are off the ground on this station: up at platform height, middle over the platform.
+  // A nose or tail may hang over a ramp: two robots (712 mm) are longer than the platform (701 mm).
   supported(robot) {
     const S = this.S;
     const p = robot.body.translation();
     if (robot.baseHeight() < S.platformTop - 0.06) return false;
-    return robot.footprint().every((q) => Math.abs(q.x - this.cx) <= S.platformX / 2 + 0.01 && Math.abs(q.z - this.cz) <= S.platformZ / 2 + 0.01)
-      && Math.abs(p.x - this.cx) < S.platformX;
+    return Math.abs(p.z - this.cz) <= S.platformZ / 2
+      && robot.footprint().every((q) => Math.abs(q.x - this.cx) <= S.platformX / 2 + 0.01 && Math.abs(q.z - this.cz) <= S.platformZ / 2 + S.rampLength);
   }
 
   update(dt, robots) {
