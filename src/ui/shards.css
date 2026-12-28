@@ -6,6 +6,8 @@
 #reward p { margin: 4px 0; }
 .over-cols { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 10px 36px; }
 #reward:empty { display: none; }
+#reward { max-width: 320px; }
+#over { justify-content: safe center; }        /* a short screen scrolls instead of cutting off the title */
 #reward table { border-collapse: collapse; margin: 0 auto 16px; font-size: 13px; }
 #reward td { padding: 3px 10px; text-align: right; border-bottom: 1px solid var(--line); }
 #reward td:first-child { text-align: left; color: var(--muted); }
