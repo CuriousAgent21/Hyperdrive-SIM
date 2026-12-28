@@ -10,12 +10,13 @@ export const BOT_LEVELS = {
   easy:   { label: 'Easy',   speedPercent: 45, payloadFirst: false, doubleBalance: false },
   medium: { label: 'Medium', speedPercent: 65, payloadFirst: true,  doubleBalance: false },
   hard:   { label: 'Hard',   speedPercent: 85, payloadFirst: true,  doubleBalance: true },
-  ultra:  { label: 'Ultra Hard', speedPercent: 100, payloadFirst: true, doubleBalance: true },
+  ultra:  { label: 'Ultra Hard', speedPercent: 100, closeSpeedPercent: 85, payloadFirst: true, doubleBalance: true },
 };
 
 export const BOT = {
   level: 'medium',
   speedPercent: BOT_LEVELS.medium.speedPercent,
+  closeSpeedPercent: BOT_LEVELS.medium.speedPercent,
   payloadFirst: BOT_LEVELS.medium.payloadFirst,
   doubleBalance: BOT_LEVELS.medium.doubleBalance,
   clearance: 0.02,             // m, how far above the pole top the ring's bottom is held when placing
@@ -47,6 +48,7 @@ export function setBotLevel(level) {
   const L = BOT_LEVELS[level] || BOT_LEVELS.medium;
   BOT.level = level in BOT_LEVELS ? level : 'medium';
   BOT.speedPercent = L.speedPercent;
+  BOT.closeSpeedPercent = L.closeSpeedPercent ?? L.speedPercent;   // speed for careful moves (grab, place, dock)
   BOT.payloadFirst = L.payloadFirst;
   BOT.doubleBalance = L.doubleBalance;
 }
