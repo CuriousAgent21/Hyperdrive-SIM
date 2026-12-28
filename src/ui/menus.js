@@ -32,6 +32,7 @@ const HINTS = {
   easy: 'Bots wander and grab a ring now and then. Good for a first try.',
   medium: 'Bots run CORE and Payload scoring but don\'t chase the end-game Balance.',
   hard: 'Bots play the real-match plan: one on Payload, one on CORE, early STARBURST, Star Poles, double Balance at the end.',
+  ultra: 'Hard bots at full speed. Earns 3x Shards and ranking points.',
 };
 
 // Defaults: 1 player + a bot vs 2 bots, medium bots, Realistic physics on a laptop (Arcade on a phone), Easy mode on.

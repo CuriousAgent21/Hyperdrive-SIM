@@ -1,7 +1,7 @@
 // config/bots.js
 // Settings for the computer drivers (Stage 3). These are game settings, not physics.
 
-// Easy / Medium / Hard, picked on the Home page.
+// Easy / Medium / Hard / Ultra Hard, picked on the Home page.
 // - speedPercent: how fast the bot drives (same 25/50/75/100 steps a human can pick).
 // - payloadFirst: whether one bot fetches its Payload right away (the real-match strategy).
 // - doubleBalance: whether a bot, once docked, actively shuffles to balance the Space Station
@@ -10,6 +10,7 @@ export const BOT_LEVELS = {
   easy:   { label: 'Easy',   speedPercent: 45, payloadFirst: false, doubleBalance: false },
   medium: { label: 'Medium', speedPercent: 65, payloadFirst: true,  doubleBalance: false },
   hard:   { label: 'Hard',   speedPercent: 85, payloadFirst: true,  doubleBalance: true },
+  ultra:  { label: 'Ultra Hard', speedPercent: 100, payloadFirst: true, doubleBalance: true },
 };
 
 export const BOT = {
