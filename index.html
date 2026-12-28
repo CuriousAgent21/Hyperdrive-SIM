@@ -78,7 +78,9 @@
     .starmap i.gold { border-color: #e8b923; }
     #starmap-red i.squad { border-color: var(--red); }
     #starmap-blue i.squad { border-color: #6f97ff; }
-    #speeds { position: fixed; top: 168px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; z-index: 2; }
+    /* speed bar: bottom right. With two players, Player 1 is on the left and Player 2 on the right */
+    #speeds { position: fixed; bottom: 62px; left: 16px; right: 16px; display: flex; justify-content: flex-end; gap: 10px; z-index: 2; pointer-events: none; }
+    #speeds .speedline:first-child:not(:only-child) { margin-right: auto; }
     .speedline { display: flex; align-items: center; gap: 6px; padding: 4px 10px; font-size: 12px; color: var(--muted); }
     .speedline b { color: var(--text); min-width: 40px; font-variant-numeric: tabular-nums; }
     .seg { display: flex; gap: 3px; } .seg i { width: 16px; height: 7px; border-radius: 2px; background: rgba(255,255,255,.16); }
@@ -111,7 +113,7 @@
     @media (orientation: portrait) { body.touch .tcard { top: 66px; width: 92vw; } }
     /* on a touch screen: smaller scoreboard, messages in the top-left, no Keys button */
     body.touch #scorebar { transform: translateX(-50%) scale(.6); transform-origin: top center; }
-    body.touch #speeds { top: 104px; }
+    body.touch #speeds { top: 104px; bottom: auto; }
     body.touch #keys-btn, body.touch #panel { display: none; }
     body.touch #feed { top: 8px; bottom: auto; left: 8px; transform: none; width: min(300px, 32vw); }
     body.touch #feed div { font-size: 11px; padding: 4px 8px; }
