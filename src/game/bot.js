@@ -177,6 +177,16 @@ export class Bot {
       const clash = this.match.elements.poles.some((q) => q !== pole && Math.hypot(q.x - x, q.z - z) < 0.36)
         || Object.values(this.match.elements.vaults).some((v) => Math.hypot(v.x - x, v.z - z) < 0.36);
       if (clash) continue;
+      // a loose CORE lying between here and the pole would get under the robot and stop it short
+      const blocked = this.match.elements.rings.some((g) => {
+        if (g.state !== 'floor') return false;
+        const t = g.body.translation();
+        if (t.y > 0.05 || poleOfRing(g, this.match.elements.poles)) return false;
+        const along = (t.x - pole.x) * Math.sin(a) + (t.z - pole.z) * Math.cos(a);
+        const side = Math.abs((t.x - pole.x) * Math.cos(a) - (t.z - pole.z) * Math.sin(a));
+        return along > 0.04 && along < R + 0.18 && side < 0.19;
+      });
+      if (blocked) continue;
       const d = Math.hypot(x - p.x, z - p.z);
       if (d < bestD) { bestD = d; best = { x, z }; }
     }
