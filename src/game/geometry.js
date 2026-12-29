@@ -19,6 +19,22 @@ export function inDropZone(squad, x, z) {
   return u >= 0 && w >= 0 && u + w <= FIELD.dropZone.leg;
 }
 
+// The same triangle, but a box pressed against a wall may sink 4 mm into it (physics is never exact).
+export function inDropZoneLoose(squad, x, z, slack = 0.004) {
+  const { u, w } = cornerUW(FIELD.squads[squad].dropCorner, x, z);
+  return u >= -slack && w >= -slack && u + w <= FIELD.dropZone.leg;
+}
+
+// The 8 corners of a cube with half-size h, at position p and rotation q (a quaternion).
+export function boxCorners(p, q, h) {
+  const out = [];
+  for (const a of [-h, h]) for (const b of [-h, h]) for (const c of [-h, h]) {
+    const tx = 2 * (q.y * c - q.z * b), ty = 2 * (q.z * a - q.x * c), tz = 2 * (q.x * b - q.y * a);
+    out.push({ x: p.x + a + q.w * tx + q.y * tz - q.z * ty, z: p.z + c + q.w * tz + q.x * ty - q.y * tx });
+  }
+  return out;
+}
+
 // Source Zone: 26 in square in the corner (tape included).
 export function inSourceZone(squad, x, z) {
   const { u, w } = cornerUW(FIELD.squads[squad].sourceCorner, x, z);
