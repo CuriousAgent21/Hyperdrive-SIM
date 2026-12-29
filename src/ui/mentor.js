@@ -23,6 +23,7 @@ const LESSONS = {
   'Cargo Bay': { say: 'This tips the Payload out of the back.', moves: [['cargo', 1.4]] },
   'Challenge: pick up a CORE': { say: 'Arm low, CORE between the fingers, close, lift. Watch.', auto: 'pick' },
   'Challenge: score a CORE': { say: 'Now onto a pole in our colour, and let go.', auto: 'score' },
+  'Challenge: take a Golden CORE': { say: 'The Vault is open. Straight at the opening, close on the bottom CORE, back out.', auto: 'gold' },
   'Challenge: score the Payload': { say: 'Payload from the Source Zone, then back into the Drop Zone and tip it out.', auto: 'payload' },
   'Challenge: climb the Space Station': { say: 'Up the ramp, and stop in the middle.', auto: 'climb' },
 };
@@ -86,8 +87,23 @@ export function startMentor({ scene, RAPIER, world, makeModel, match, tutorial, 
         m.bot.keepingAway = () => false;                 // the clock stands still, so do not wait for LEVEL UP
         m.bot.set(lesson.auto === 'payload' ? 'getPayload' : 'dock', null);
       }
+      if (lesson.auto === 'gold') startGold(m);
     }
     extraStep.push(m.stepFn);
+  }
+
+  // open this Squad's Vault and send the mentor to its bottom Golden CORE
+  function startGold(m) {
+    const squad = m.robot.squad, side = squad === 'red' ? 1 : -1;
+    match.starburst[squad] = { active: true, at: match.timer.remaining };
+    match.elements.openVault(squad);
+    if (m.robot.claw.held) m.robot.claw.release();
+    home(m);
+    m.robot.body.setTranslation({ x: -0.8 * side, y: m.robot.centreY + 0.001, z: 1.25 * side }, true);   // near the Vault, so the demo is short
+    m.bot.wantsPayload = () => false;
+    m.bot.keepingAway = () => false;
+    const ring = match.elements.vaults[squad].rings.find((g) => g.state === 'floor' && match.elements.vaultRank(g) === 0);
+    if (ring) m.bot.set('approach', ring);
   }
 
   // put the mentor back where it started, out of everybody's way
@@ -114,6 +130,7 @@ export function startMentor({ scene, RAPIER, world, makeModel, match, tutorial, 
     m.robot.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     m.robot.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
     if (m.lesson.auto === 'payload') putAwayPayload(m);
+    if (m.lesson.auto === 'gold') { if (m.robot.claw.held) m.robot.claw.release(); home(m); }
     if (m.lesson.auto === 'payload' || m.lesson.auto === 'climb') home(m);
     m.lesson = null; m.bot = null;
     m.p.demo = false;
@@ -149,7 +166,9 @@ export function startMentor({ scene, RAPIER, world, makeModel, match, tutorial, 
       if (delivered || climbed) m.done = Math.max(m.done, 0.01);
       const picked = L.auto === 'pick' && r.claw.held && b.state !== 'grip' && r.armDeg > 20;
       const scored = L.auto === 'score' && (b.state === 'backoff');
-      if (picked || scored || m.done) m.done += dt;
+      const v = match.elements.vaults[r.squad], held = r.claw.held;
+      const gold = L.auto === 'gold' && held?.kind === 'gold' && Math.hypot(held.mesh.position.x - v.x, held.mesh.position.z - v.z) > 0.16;
+      if (picked || scored || gold || m.done) m.done += dt;
       if (m.done > 1.2 || m.age > (L.auto === 'payload' || L.auto === 'climb' ? 100 : 40)) finish(m);
       return;
     }

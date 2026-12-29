@@ -35,6 +35,8 @@ const STEPS = [
     check: (c) => !!c.robot.claw.held },
   { title: 'Challenge: score a CORE', challenge: true, text: 'Carry it to a pole in your colour, raise the arm to about 45-50 degrees, line the hole up over the pole, open the claw, then back away. It scores when it slides down the pole.',
     check: (c) => c.match.score[c.robot.squad].coresScored > c.base },
+  { title: 'Challenge: take a Golden CORE', challenge: true, text: 'STARBURST opens your Vault (it is open for this lesson). Put down any CORE you hold. Lower the arm, drive straight at the opening of the glass tube, close the claw on the bottom Golden CORE and back out. Golden CORE go on a Star Pole, in the STAR MAP order.',
+    check: (c) => c.robot.claw.held?.kind === 'gold' },
   { title: 'Challenge: score the Payload', challenge: true, text: 'Drive fully into your Source Zone and stop, so the Payload goes into your Cargo Bay. Then reverse into your Drop Zone (the triangle corner) and press the cargo control to tip it out.',
     check: (c) => { const q = c.robot.payload, t = q.body.translation(); return q.state === 'floor' && inDropZone(c.robot.squad, t.x, t.z); } },
   { title: 'Challenge: climb the Space Station', challenge: true, text: 'In the last 30 seconds of a match, drive up a ramp of your Space Station and stop near the middle so it stays level.',
