@@ -78,6 +78,8 @@ export function startMentor({ scene, RAPIER, world, makeModel, match, tutorial, 
     if (lesson.auto) {
       if ((lesson.auto === 'pick' || lesson.auto === 'score') && !m.robot.claw.held) match.elements.hpPlaceCore(m.robot.squad);
       m.bot = new Bot(m.robot, match);
+      // only the Payload lesson fetches a Payload; before, the pick and score demos went off to get one first
+      if (lesson.auto === 'pick' || lesson.auto === 'score') m.bot.wantsPayload = () => false;
       m.robot.setSpeedScale(70);
       if (lesson.auto === 'score' && m.robot.claw.held) m.bot.set('lift', m.robot.claw.held);
       if (lesson.auto === 'payload' || lesson.auto === 'climb') {
