@@ -17,7 +17,7 @@ export const REWARDS = {
 // Everything is multiplied together
 export const MULTIPLIERS = {
   result: { win: 2, draw: 1, loss: 0.5 },
-  difficulty: { easy: 1, medium: 1.5, hard: 2 },   // the bots
+  difficulty: { easy: 1, medium: 1.5, hard: 2, ultra: 3 },   // the bots
   practice: 1,                                     // "Practice alone": Shards only
   assist: 1 / 3,                                   // Assist Mode on
 };

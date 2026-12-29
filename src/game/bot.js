@@ -319,6 +319,9 @@ export class Bot {
       } else { this.progT = 0; this.progPos = null; }
       if (this.stuck > 1.0 && this.state !== 'place') { this.path = null; if (this.target && this.state === 'approach') this.blacklist.set(this.target, this.match.time + 3); this.unstick = 0.7 + 0.6 * Math.random(); this.unstickTurn = Math.random() < 0.5 ? -0.5 : 0.5; this.stuck = 0; this.progT = 0; this.progPos = null; }
     }
+    // full speed to cross the field, a little slower for careful moves
+    const careful = ['grip', 'place', 'release', 'deliverPayload', 'dumpWait', 'dock', 'docked'].includes(this.state) || (this.state === 'approach' && this.final);
+    r.setSpeedScale(careful ? BOT.closeSpeedPercent : BOT.speedPercent);
     r.setDrive(this.cmd.left, this.cmd.right, dt);
     r.setManipulator(this.armDir, 0, dt);
   }

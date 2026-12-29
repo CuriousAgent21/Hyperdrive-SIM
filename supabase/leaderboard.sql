@@ -41,7 +41,7 @@ begin
     r := 0;
   else
     m := case p_facts->>'result' when 'win' then 2 when 'draw' then 1 else 0.5 end
-       * case p_facts->>'difficulty' when 'hard' then 2 when 'medium' then 1.5 else 1 end;
+       * case p_facts->>'difficulty' when 'ultra' then 3 when 'hard' then 2 when 'medium' then 1.5 else 1 end;
   end if;
   s := s * m; r := r * m;
   if coalesce((p_facts->>'assist')::boolean, false) then s := s / 3; r := r / 3; end if;
