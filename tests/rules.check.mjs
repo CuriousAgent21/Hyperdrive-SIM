@@ -109,6 +109,9 @@ const stack = (m, p, kinds, squad = 'red') => kinds.map((k, i) => m.elements.spa
   const c = stationCentre('red');
   r.body.setTranslation({ x: c.x, y: FIELD.spaceStation.platformTop + r.centreY + 0.02, z: c.z }, true);
   m.run(2);
+  check('before LEVEL UP the Space Station scores nothing', m.score.red.station === 0, `${m.score.red.station}`);
+  m.timer.remaining = 29;      // the Space Station only counts in the last 30 s
+  m.run(0.3);
   check('a robot alone in the middle of its Space Station = BALANCE 15', m.score.red.station === POINTS.balance, `${m.score.red.station} (${m.score.red.stations[0].status}), tilt ${m.elements.stations.red.tiltDeg.toFixed(1)}`);
   r.body.setTranslation({ x: c.x, y: FIELD.spaceStation.platformTop + r.centreY + 0.02, z: c.z + 0.18 }, true);
   m.run(2);

@@ -252,7 +252,10 @@ export class Match {
     }
   }
 
-  #scoreArgs() { return { elements: this.elements, robots: this.robots, starMap: this.starMap, foulPoints: this.fouls.points }; }
+  #scoreArgs() {
+    const levelUp = this.timer.remaining <= this.timer.levelUpSeconds;   // also true once time is up
+    return { elements: this.elements, robots: this.robots, starMap: this.starMap, foulPoints: this.fouls.points, levelUp };
+  }
 
   // A ring only counts as "scored" for the de-scoring foul after 1 s on its pole/zone, and "de-scored" after 0.5 s off it,
   // so a ring that just wobbles when a robot bumps the pole does not cause a foul.

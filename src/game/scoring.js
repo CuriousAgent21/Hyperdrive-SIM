@@ -49,7 +49,7 @@ export function randomStarMap(rand = Math.random) {
   return [0, 1, 2].map((k) => (k === i ? 'squad' : 'gold'));
 }
 
-export function computeScore({ elements, robots, starMap, foulPoints = { red: 0, blue: 0 } }) {
+export function computeScore({ elements, robots, starMap, foulPoints = { red: 0, blue: 0 }, levelUp = true }) {
   const out = {};
   for (const squad of ['red', 'blue']) {
     out[squad] = { highPole: 0, starPole: 0, goldenStarPole: 0, starBonus: 0, apexPole: 0, dropZone: 0, goldenDropZone: 0,
@@ -88,7 +88,7 @@ export function computeScore({ elements, robots, starMap, foulPoints = { red: 0,
   }
   for (const robot of robots) {
     const st = elements.stations[robot.squad];
-    const status = stationStatus(robot, st);
+    const status = levelUp ? stationStatus(robot, st) : 'none';   // the Space Station only counts in the last 30 s
     out[robot.squad].stations.push({ robot: robot.name, status });
     out[robot.squad].station += status === 'balance' ? POINTS.balance : status === 'dock' ? POINTS.dock : status === 'engage' ? POINTS.engage : 0;
   }
