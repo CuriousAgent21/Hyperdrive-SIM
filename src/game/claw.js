@@ -76,6 +76,7 @@ export class Claw {
     ring.body.setEnabled(false);
     ring.state = 'held';
     ring.heldBy = this.robot;
+    ring.by = this.robot;      // the last robot to carry it: that robot gets the credit for scoring it
     this.held = ring;
     if (vault) for (const o of vault.rings) if (o.state === 'floor') o.body.wakeUp();   // the CORE above drop down at once
     this.events.push({ type: 'grab', ring });

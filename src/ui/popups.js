@@ -30,7 +30,8 @@ export function startPopups({ setup, difficulty, assist }) {
   return {
     update(match) {
       if (match.tutorial || match.ended || match.timer.state !== 'running' || Object.keys(match.players).length !== 1) return;
-      const mine = match.score[match.players[1].squad];
+      const me = match.players[1];
+      const mine = match.scoreOf(me)[me.squad];      // no pop-up for your teammate's scoring
       const parts = [];
       if (mine.total > points) parts.push(['pts', `+${mine.total - points} ${mine.coresScored > cores ? 'CORE' : 'POINTS'}`]);
       const s = shardsNow(match);
