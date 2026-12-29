@@ -1,6 +1,7 @@
 // src/ui/shards.js - the Shards box on Home (left of More) and "what you earned" on the Time! screen.
 import './shards.css';
 import { computeRewards } from '../game/rewards.js';
+import { MULTIPLIERS } from '../../config/rewards.js';
 import { rpc, signedIn } from './account.js';
 import { guestId } from './board.js';
 
@@ -17,6 +18,23 @@ export const CRYSTAL = `<svg viewBox="0 0 100 94" aria-hidden="true"><g stroke="
 <path d="M50 68 55 62 61 67 60 89 51 89Z" fill="#a467cc"/><path d="M50 68 55 71 61 67 55 62Z" fill="#e6c4f7"/>
 <path d="M34 76 41 70 47 76 45 91 36 90Z" fill="#8a4fb3"/><path d="M34 76 40 79 47 76 41 70Z" fill="#dcb0f0"/></g></svg>`;
 
+// Totals on top, then what each thing earned, then every multiplier on its own line.
+function breakdown(r, facts) {
+  const x = (n) => `&times;${Math.round(n * 100) / 100}`;
+  const rank = !facts.practice;                    // practice earns no ranking points
+  const row = (label, a, b, cls = '') => `<tr class="${cls}"><td>${label}</td><td>${a}</td>${rank ? `<td>${b}</td>` : ''}</tr>`;
+  const cap = (s) => s[0].toUpperCase() + s.slice(1);
+  const mult = facts.practice
+    ? [['Practice', x(MULTIPLIERS.practice)]]
+    : [[`${cap(facts.difficulty)} bots`, x(MULTIPLIERS.difficulty[facts.difficulty])], [cap(facts.result), x(MULTIPLIERS.result[facts.result])]];
+  if (facts.assist) mult.push(['Assist Mode', x(MULTIPLIERS.assist)]);
+  return `<p class="reward-total">+${r.shards} Shards${rank ? ` &middot; +${r.rank} ranking points` : ''}</p><table>`
+    + row('', 'Shards', 'Points', 'head')
+    + r.items.map((i) => row(i.label, i.shards, i.rank)).join('')
+    + mult.map(([label, m]) => row(label, m, m, 'mult')).join('')
+    + row('You earned', r.shards, r.rank, 'sum') + '</table>';
+}
+
 export function startShards() {
   // guests and the signed-in player have their own count
   const key = () => (signedIn() ? `${STORE}.me` : STORE);
@@ -30,7 +48,7 @@ export function startShards() {
   document.body.append(box);
   const earned = document.createElement('div');
   earned.id = 'reward';
-  document.getElementById('results').before(earned);
+  document.getElementById('results').after(earned);      // beside the score table (under it on a narrow screen)
 
   const set = (n) => {
     total = n;
@@ -64,8 +82,7 @@ export function startShards() {
       rpc('submit_match', { p_guest: guestId(), p_facts: facts })
         .then(([row]) => { if (row) set(row.shards); })
         .catch(() => { earned.insertAdjacentHTML('beforeend', '<p class="reward-why">Could not reach the server, so this match is not on the leaderboard.</p>'); });
-      earned.innerHTML = `<p class="reward-total">+${r.shards} Shards${facts.practice ? '' : ` &middot; +${r.rank} ranking points`}</p>
-        <p class="reward-why">${r.items.map((i) => i.label).join(', ')} &middot; &times;${Math.round(r.multiplier * 100) / 100}</p>`;
+      earned.innerHTML = breakdown(r, facts);
     },
   };
 }

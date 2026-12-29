@@ -4,5 +4,15 @@
 #shards-box[hidden], body.side-open #shards-box { display: none; }
 #shards-box svg { width: 34px; height: 32px; }
 #reward p { margin: 4px 0; }
+.over-cols { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 10px 36px; }
+#reward:empty { display: none; }
+#reward { max-width: 320px; }
+#over { justify-content: safe center; }        /* a short screen scrolls instead of cutting off the title */
+#reward table { border-collapse: collapse; margin: 0 auto 16px; font-size: 13px; }
+#reward td { padding: 3px 10px; text-align: right; border-bottom: 1px solid var(--line); }
+#reward td:first-child { text-align: left; color: var(--muted); }
+#reward tr.head td { font-size: 11px; color: var(--muted); }
+#reward tr.mult td { color: #9fe8ff; }
+#reward tr.sum td { font-weight: 800; font-size: 15px; color: #ffe29a; }
 .reward-total { color: #ffe29a; font-weight: 700; font-size: 18px; }
-.reward-why { font-size: 12px; opacity: 0.8; }
+.reward-why { font-size: 12px; opacity: 0.8; width: 100%; }

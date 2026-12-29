@@ -115,7 +115,7 @@ export class Menus {
     ];
     const st = (s) => s.stations.map((x) => x.status).join(' / ') || '-';
     $('results').innerHTML = `<tr><th></th><th style="color:var(--red)">RED</th><th style="color:#6f97ff">BLUE</th></tr>`
-      + rows.map(([label, k]) => `<tr><td>${label}</td><td>${red[k]}</td><td>${blue[k]}</td></tr>`).join('')
+      + rows.filter(([, k]) => red[k] || blue[k]).map(([label, k]) => `<tr><td>${label}</td><td>${red[k]}</td><td>${blue[k]}</td></tr>`).join('')
       + `<tr><td>Space Station status</td><td>${st(red)}</td><td>${st(blue)}</td></tr>`
       + `<tr class="total"><td>Total</td><td>${red.total}</td><td>${blue.total}</td></tr>`;
   }
