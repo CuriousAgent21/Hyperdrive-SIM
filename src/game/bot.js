@@ -77,7 +77,7 @@ export class Bot {
       }
       if (this.keepingAway()) {               // gently push away from both Space Stations until LEVEL UP
         for (const sq of ['red', 'blue']) {
-          const rc = stationRects(sq).whole, m = 0.235 + BOT.stationKeepOut;   // robot half-width + extra gap
+          const rc = stationRects(sq).whole, m = 0.22 + BOT.stationKeepOut;    // robot half-width is 0.206: push away just before touching
           const ox = Math.max(rc.x0 - p.x, 0, p.x - rc.x1), oz = Math.max(rc.z0 - p.z, 0, p.z - rc.z1);
           const d = Math.hypot(ox, oz);
           if (d < m) {
@@ -224,7 +224,7 @@ export class Bot {
       if (inSourceZone(other(sq), t.x, t.z)) continue;
       const st = this.match.elements.stations;
       if (Object.values(st).some((s) => Math.abs(t.x - s.cx) < 0.36 && Math.abs(t.z - s.cz) < 0.75)) continue;
-      if (this.keepingAway() && this.nearStation(t.x, t.z, 0.3)) continue;   // too close to a Space Station before LEVEL UP
+      if (this.keepingAway() && this.nearStation(t.x, t.z, 0.24)) continue;   // too close to a Space Station before LEVEL UP
       const crowded = this.match.elements.rings.some((o) => o.squad !== sq && o.state === 'floor' && Math.hypot(o.body.translation().x - t.x, o.body.translation().z - t.z) < 0.3);
       const cost = Math.hypot(t.x - p.x, t.z - p.z) + (r.kind === 'gold' ? -0.8 - t.y * 3 : 0) + (crowded ? 1.5 : 0);
       if (cost < bestCost) { bestCost = cost; best = r; }
@@ -340,7 +340,7 @@ export class Bot {
         r.setClaw(false);
         const t = ring.body.translation(), p = this.pose(), g = this.grab();
         // the ring got pushed next to a Space Station: give up on it for now (before LEVEL UP we stay away)
-        if (this.keepingAway() && this.nearStation(t.x, t.z, 0.3)) { this.blacklist.set(ring, m.time + 15); this.set('seek', null); break; }
+        if (this.keepingAway() && this.nearStation(t.x, t.z, 0.24)) { this.blacklist.set(ring, m.time + 15); this.set('seek', null); break; }
         const dRing = Math.hypot(t.x - p.x, t.z - p.z);
         const armNeed = armForHeight(t.y - r.baseHeight());
         const dg = Math.hypot(t.x - g.x, t.z - g.z);
