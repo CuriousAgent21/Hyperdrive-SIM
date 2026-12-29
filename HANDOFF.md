@@ -4,7 +4,7 @@ Read this file first, then `README.md`. This is the single place that says who t
 
 ## 1. The person and the project
 
-- **User:** Reyansh Arora, a school student. Works on a Mac, and often on a phone or iPad.
+- **User:** Works on a Mac, and often on a phone or iPad.
 - **Project:** a browser simulator of the NRL 2026 "HYPERDRIVE" robotics game (2v2, Red vs Blue Squad, 2:30 matches). It is for a "Mad About Tech" school project, shown at a fair next to his real robot. Each visitor gets about 3 minutes.
 - **Stack:** three.js 0.187 (drawing), Rapier 0.21 compat (physics, runs as WebAssembly), Vite 8, plain JavaScript (ES modules), Node 22. No framework.
 - **Deploy:** GitHub repo -> Netlify (build `npm run build`, publish `dist`; see `netlify.toml`).
