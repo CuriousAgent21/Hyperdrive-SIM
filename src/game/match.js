@@ -252,6 +252,9 @@ export class Match {
     }
   }
 
+  // The score counting only what this robot scored (Shards, ranking points and pop-ups use it).
+  scoreOf(robot) { return computeScore({ ...this.#scoreArgs(), only: robot }); }
+
   #scoreArgs() {
     const levelUp = this.timer.remaining <= this.timer.levelUpSeconds;   // also true once time is up
     return { elements: this.elements, robots: this.robots, starMap: this.starMap, foulPoints: this.fouls.points, levelUp };

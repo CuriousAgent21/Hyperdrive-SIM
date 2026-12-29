@@ -7,7 +7,8 @@ import { poleOfRing } from './scoring.js';
 export function matchFacts(match, { setup, difficulty, assist }) {
   if (match.endedEarly || match.tutorial || (setup !== 'onePlayer' && setup !== 'solo')) return null;
   const me = match.players[1];
-  const sq = me.squad, mine = match.score[sq], theirs = match.score[sq === 'red' ? 'blue' : 'red'];
+  const sq = me.squad, team = match.score[sq], theirs = match.score[sq === 'red' ? 'blue' : 'red'];
+  const mine = match.scoreOf(me)[sq];      // only what YOU scored; win / draw / loss still uses the team score
 
   // Star Map: CORE on your Star Pole that sit in the right place, counted from the bottom
   let starCores = 0;
@@ -15,12 +16,12 @@ export function matchFacts(match, { setup, difficulty, assist }) {
     match.elements.rings.filter((r) => poleOfRing(r, match.elements.poles) === pole)
       .sort((a, b) => a.body.translation().y - b.body.translation().y)
       .slice(0, 3)
-      .forEach((r, i) => { if (r.squad === sq && (r.kind === 'gold' ? 'gold' : 'squad') === match.starMap[i]) starCores++; });
+      .forEach((r, i) => { if (r.squad === sq && r.by === me && (r.kind === 'gold' ? 'gold' : 'squad') === match.starMap[i]) starCores++; });
   }
   const myFouls = match.fouls.list.filter((f) => f.robot === me.name);      // only your own, not your teammate's
   return {
     practice: setup === 'solo',
-    result: mine.total > theirs.total ? 'win' : mine.total < theirs.total ? 'loss' : 'draw',
+    result: team.total > theirs.total ? 'win' : team.total < theirs.total ? 'loss' : 'draw',
     difficulty,
     assist: !!assist,
     station: mine.stations.find((s) => s.robot === me.name)?.status ?? 'none',
