@@ -30,6 +30,7 @@ declare
   goals int := least(greatest(coalesce((p_facts->>'cores')::int, 0), 0) / 3, 4);
   payload boolean := coalesce((p_facts->>'payload')::boolean, false);
   clean boolean := coalesce((p_facts->>'noFouls')::boolean, false);
+  cut int := greatest(coalesce((p_facts->>'majors')::int, 0), 0) * 2 + greatest(coalesce((p_facts->>'minors')::int, 0), 0);
   s numeric; r numeric; m numeric := 1;
 begin
   if v_player is null then raise exception 'no player'; end if;
@@ -37,14 +38,19 @@ begin
        + stars * 5 + full_map::int * 20 + goals * 5 + clean::int * 10;
   r := 5 + (station = 'balance')::int * 15 + (station = 'dock')::int * 8 + payload::int * 10
        + stars * 8 + full_map::int * 25 + goals * 10 + clean::int * 10;
+  s := greatest(s - cut, 0); r := greatest(r - cut, 0);
   if practice then
     r := 0;
   else
     m := case p_facts->>'result' when 'win' then 2 when 'draw' then 1 else 0.5 end
-       * case p_facts->>'difficulty' when 'hard' then 2 when 'medium' then 1.5 else 1 end;
+       * case p_facts->>'difficulty' when 'ultra' then 3 when 'hard' then 2 when 'medium' then 1.5 else 1 end;
   end if;
   s := s * m; r := r * m;
   if coalesce((p_facts->>'assist')::boolean, false) then s := s / 3; r := r / 3; end if;
+  if cut > 0 and not practice and p_facts->>'result' = 'win' then
+    if round(s) = 0 then s := 5; end if;
+    if round(r) = 0 then r := 5; end if;
+  end if;
 
   insert into public.ranks (guest, player) values (v_guest, v_player) on conflict do nothing;
   -- a match lasts 150 s, so two results closer than 100 s apart are not both real

@@ -14,6 +14,11 @@ export const REWARDS = {
   noFouls:     { shards: 10, rank: 10, label: 'No fouls' },
 };
 
+// Each of YOUR fouls takes this many Shards and ranking points away, before the multipliers (never below 0).
+export const FOUL_CUT = { major: 2, minor: 1 };
+// If fouls take you down to 0 but your Squad still won, you get this many of each.
+export const WIN_FLOOR = 5;
+
 // Everything is multiplied together
 export const MULTIPLIERS = {
   result: { win: 2, draw: 1, loss: 0.5 },

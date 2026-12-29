@@ -23,7 +23,7 @@ export function startPopups({ setup, difficulty, assist }) {
   const shardsNow = (match) => {
     const facts = matchFacts(match, { setup, difficulty, assist });
     if (!facts) return 0;
-    const all = computeRewards({ ...facts, noFouls: false }).items;
+    const all = computeRewards({ ...facts, noFouls: false, majors: 0, minors: 0 }).items;
     return Math.round(all.slice(1).reduce((sum, item) => sum + item.shards, 0) * bonus);   // the first item is "Finished the match"
   };
 
