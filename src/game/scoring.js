@@ -4,7 +4,7 @@
 
 import { FIELD } from '../../config/field.js';
 import { POINTS, STARBURST } from '../../config/rules.js';
-import { inDropZone, circleInside, stationRects, inRect } from './geometry.js';
+import { inDropZone, circleInside, stationRects, inRect, boxCorners, inDropZoneLoose } from './geometry.js';
 
 const C = FIELD.core;
 const THREAD = C.innerDiameter / 2 - FIELD.highPole.shaftDiameter / 2 + 0.002;   // how far off-centre a threaded ring can be
@@ -33,7 +33,7 @@ export function payloadScored(p) {
   const t = p.body.translation();
   const h = FIELD.payload.size / 2;
   if (t.y > h + 0.01) return false;
-  return circleInside((x, z) => inDropZone(p.squad, x, z), t.x, t.z, h * Math.SQRT2);
+  return boxCorners(t, p.body.rotation(), h).every((c) => inDropZoneLoose(p.squad, c.x, c.z));
 }
 
 // Space Station status of one robot: 'none' | 'engage' | 'dock' | 'balance' (3.3.3).
