@@ -3,69 +3,83 @@
 //   x: -1 = left edge, 1 = right edge.  y: -1 = bottom, 1 = top.
 import * as THREE from 'three';
 
-// [when (0..1), x, y, where it faces in degrees]. null = it faces the way it drives. 0 = facing you, -90 = left, -180 = away.
+// [x, y, speed]. The robot follows a smooth line through these places and never stops.
 const PATH = [
-  [0.00, 0.00, 0.00, -35],
-  [0.10, -0.13, -0.18, null],
-  [0.20, -0.42, -0.33, null],
-  [0.27, -0.66, -0.37, -92],     // bottom left corner: the first skid starts
-  [0.34, -0.77, -0.31, -165],    // still sliding left while it turns round
-  [0.41, -0.77, -0.16, -212],
-  [0.51, -0.58, 0.10, null],     // off towards the centre top
-  [0.61, -0.26, 0.31, null],
-  [0.68, 0.02, 0.38, -268],      // centre top: the second skid starts
-  [0.75, 0.20, 0.38, -338],      // sliding right while it swings round to face you
-  [0.80, 0.23, 0.36, -360],
-  [0.85, 0.20, 0.32, -360],
-  [1.00, 0.00, 0.00, -360],      // rolls down to the front top view
+  [0.00, 0.00, 0.3],
+  [-0.26, -0.20, 0.9],
+  [-0.56, -0.34, 1.0],
+  [-0.77, -0.25, 0.85],      // 3: bottom left corner, first skid
+  [-0.72, -0.03, 0.95],
+  [-0.48, 0.19, 1.2],
+  [-0.18, 0.33, 1.25],
+  [0.08, 0.36, 1.0],       // 7: centre top, second skid
+  [0.15, 0.25, 0.9],
+  [0.07, 0.12, 1.0],       // lines up with the front top view, and keeps going
 ];
-export const SKIDS = [[0.26, 0.43], [0.67, 0.81]];      // when the two skids happen (for the sound)
+const CORNERS = [
+  { at: 3, before: 0.7, after: 1.9, angle: 50 },     // how far (in path places) the skid reaches, and how far the back swings out
+  { at: 7, before: 0.5, after: 1.9, angle: 48 },
+];
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const smooth = (x) => { const c = clamp(x, 0, 1); return c * c * (3 - 2 * c); };
+const mix = (list, f) => { const i = clamp(Math.floor(f), 0, list.length - 2), u = clamp(f - i, 0, 1); return list[i] + (list[i + 1] - list[i]) * u; };
 
-// A smooth curve through all the points. It stops gently at both ends.
-function curve(ts, vs) {
-  const n = ts.length;
-  const slope = vs.map((v, i) => (i === 0 || i === n - 1 ? 0 : (vs[i + 1] - vs[i - 1]) / (ts[i + 1] - ts[i - 1])));
-  return (t) => {
-    let i = 0;
-    while (i < n - 2 && t > ts[i + 1]) i++;
-    const h = ts[i + 1] - ts[i], u = clamp((t - ts[i]) / h, 0, 1), u2 = u * u, u3 = u2 * u;
-    return (2 * u3 - 3 * u2 + 1) * vs[i] + (u3 - 2 * u2 + u) * h * slope[i] + (3 * u2 - 2 * u3) * vs[i + 1] + (u3 - u2) * h * slope[i + 1];
-  };
-}
+// toFloor(x, y) turns a screen place into a floor place. exit = how far past the camera it drives. Returns pose(k), k = 0..1.
+export function makeDrive(toFloor, seconds, radius, exit) {
+  const spots = PATH.map((p) => toFloor(p[0], p[1]));
+  const speeds = PATH.map((p) => p[2]);
+  // the last stretch: straight down the middle, faster and faster, past the camera
+  for (const [f, v] of [[0.14, 1.15], [0.4, 1.6], [0.7, 2.3], [1, 3.2]]) { spots.push(new THREE.Vector3(0, 0, exit * f)); speeds.push(v); }
+  for (const p of spots) p.y = 0;
+  const line = new THREE.CatmullRomCurve3(spots, false, 'centripetal');
 
-// toFloor(x, y) turns a screen place into a floor place. Returns pose(k) with k = 0..1.
-export function makeDrive(toFloor, seconds, radius) {
-  const ts = PATH.map((p) => p[0]);
-  const spots = PATH.map((p) => toFloor(p[1], p[2]));
-  const X = curve(ts, spots.map((p) => p.x)), Z = curve(ts, spots.map((p) => p.z));
-  let before = PATH[0][3];
-  const yaws = PATH.map(([t, , , face]) => {
-    let deg = face;
-    if (deg === null) {
-      deg = Math.atan2(X(t + 0.01) - X(t - 0.01), Z(t + 0.01) - Z(t - 0.01)) * 180 / Math.PI;
-      while (deg > before + 90) deg -= 360;              // keep turning the same way round
-      while (deg < before - 270) deg += 360;
+  // Walk along the line in tiny steps and write down: when we are there, where that is, and which way the line points
+  const N = 1500, last = spots.length - 1, when = [0], X = [], Z = [], head = [], place = [];
+  const point = new THREE.Vector3(), dir = new THREE.Vector3();
+  for (let i = 0; i <= N; i++) {
+    const f = i / N * last;
+    line.getPoint(i / N, point); line.getTangent(i / N, dir);
+    X.push(point.x); Z.push(point.z); place.push(f);
+    let h = Math.atan2(dir.x, dir.z);
+    if (i) {
+      while (h - head[i - 1] > Math.PI) h -= 2 * Math.PI;
+      while (h - head[i - 1] < -Math.PI) h += 2 * Math.PI;
+      const j = Math.min(last - 1, Math.floor(f));
+      const v = speeds[j] + (speeds[j + 1] - speeds[j]) * smooth(f - j);
+      when.push(when[i - 1] + Math.hypot(X[i] - X[i - 1], Z[i] - Z[i - 1]) / v);
     }
-    before = deg;
-    return deg * Math.PI / 180;
-  });
-  const Yaw = curve(ts, yaws);
-  const d = 0.012;
-  const speed = (k) => {                                   // metres per second
-    const a = clamp(k - d, 0, 1), b = clamp(k + d, 0, 1), s = 2 * d * seconds;
-    return { x: (X(b) - X(a)) / s, z: (Z(b) - Z(a)) / s, turn: (Yaw(b) - Yaw(a)) / s };
+    head.push(h);
+  }
+  const total = when[N];
+  const find = (k) => {                                    // time -> step number (with a fraction)
+    const t = clamp(k, 0, 1) * total;
+    let lo = 0, hi = N;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (when[m] <= t) lo = m; else hi = m; }
+    return lo + (t - when[lo]) / (when[hi] - when[lo] || 1);
+  };
+  // In a skid the nose turns in early and the back swings out; then it straightens up again
+  const slip = (f) => CORNERS.reduce((sum, c) => {
+    const x = (f - (c.at - c.before)) / (c.before + c.after);
+    return x <= 0 || x >= 1 ? sum : sum - c.angle * Math.PI / 180 * Math.sin(Math.PI * x ** 0.8) ** 2;
+  }, 0);
+  const at = (k) => { const n = find(k), f = mix(place, n); return { x: mix(X, n), z: mix(Z, n), yaw: mix(head, n) + slip(f), f }; };
+  const d = 0.01, dt = 2 * d * seconds;
+  const speed = (k) => {
+    const a = at(k - d), b = at(k + d), s = (clamp(k + d, 0, 1) - clamp(k - d, 0, 1)) * seconds;
+    return { x: (b.x - a.x) / s, z: (b.z - a.z) / s, turn: (b.yaw - a.yaw) / s };
   };
   const pose = (k) => {
-    const yaw = Yaw(k), v = speed(k), v0 = speed(clamp(k - d, 0, 1)), v1 = speed(clamp(k + d, 0, 1));
-    const s = Math.sin(yaw), c = Math.cos(yaw), dt = 2 * d * seconds;
-    const ax = (v1.x - v0.x) / dt, az = (v1.z - v0.z) / dt;
-    return { x: X(k), z: Z(k), yaw, turn: v.turn, forward: v.x * s + v.z * c, side: v.x * c - v.z * s,
+    const p = at(k), v = speed(k), v0 = speed(clamp(k - 2 * d, 0, 1)), v1 = speed(clamp(k + 2 * d, 0, 1));
+    const s = Math.sin(p.yaw), c = Math.cos(p.yaw);
+    const ax = (v1.x - v0.x) / (2 * dt), az = (v1.z - v0.z) / (2 * dt);
+    return { ...p, turn: v.turn, forward: v.x * s + v.z * c, side: v.x * c - v.z * s,
       // the body leans back when it speeds up, dips when it brakes and rolls outwards in a turn
-      pitch: clamp(-(ax * s + az * c) / radius * 0.006, -0.09, 0.09), roll: clamp((ax * c - az * s) / radius * 0.006, -0.1, 0.1) };
+      pitch: clamp(-(ax * s + az * c) / radius * 0.005, -0.07, 0.07), roll: clamp((ax * c - az * s) / radius * 0.005, -0.09, 0.09) };
   };
-  return { pose, seconds };
+  // when (0..1) the robot reaches a place on the path
+  const reach = (f) => when[Math.round(f / last * N)] / total;
+  return { pose, seconds, lined: reach(CORNERS[1].at + 1.2), skids: CORNERS.map((c) => [reach(c.at - c.before), reach(c.at + c.after)]) };
 }
 
 // Tyre marks and smoke. Everything is worked out before the drive starts; draw(k) only shows the part up to now.
@@ -81,7 +95,7 @@ export function makeSkids(group, drive, wheels, radius) {
     const k = i / steps, p = drive.pose(k), now = wheels.map((w) => wheelAt(p, w));
     wheels.forEach((w, j) => {
       const slide = Math.abs(p.side - p.turn * w.z);         // how fast this wheel slides sideways
-      const sliding = slide > radius * 0.35 && SKIDS.some(([a, b]) => k > a && k < b);
+      const sliding = slide > radius * 0.5 && drive.skids.some(([a, b]) => k > a && k < b);
       if (sliding && old) {
         const a = old[j], b = now[j], dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz) || 1;
         const nx = -dz / len * half, nz = dx / len * half;

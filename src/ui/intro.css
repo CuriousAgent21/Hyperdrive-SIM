@@ -13,7 +13,6 @@
 #intro-skip.pad-focus { outline: none; box-shadow: none; }
 #intro-page { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: clamp(30px, 9vh, 80px); opacity: 0; pointer-events: none; font-weight: 900; }
-.intro-line { display: flex; gap: .6em; font-size: clamp(14px, 2.6vw, 30px); white-space: nowrap; }
+.intro-line { position: relative; font-size: clamp(14px, 2.6vw, 30px); letter-spacing: .06em; white-space: nowrap; }
 .intro-line.big { font-size: clamp(30px, 10vw, 150px); }
-.intro-word { display: flex; gap: .06em; }
-.intro-letter { display: inline-block; text-align: center; }
+.intro-ghost { position: absolute; inset: 0; opacity: 0; }

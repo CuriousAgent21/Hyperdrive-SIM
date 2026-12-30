@@ -1,10 +1,9 @@
 // src/ui/intro.js
 // The opening animation.
-//   Every visit starts on "Touch to play" (browsers only allow sound after a tap, click or key).
-//   Long intro:   the robot draws itself in lines and turns solid. It drives to the bottom left corner, skids round,
-//                 drives to the centre top, skids to face you and rolls to the front top view. Then it turns into
-//                 its green and gold outline and drives at the screen until it is gone. The title appears on black,
-//                 glitches out, and the Home screen shows.
+//   Every visit starts on "Touch to play". There are no intro sounds for now.
+//   Long intro:   the robot draws itself in green lines and turns solid. It drives to the bottom left corner and skids
+//                 round, drives to the centre top, skids to face you and keeps going: it turns into its green outline
+//                 while it drives at the screen, until it is gone. The title flickers on, then glitches away.
 //   Short intro:  the same drive, faster, with no drawing at the start and no title.
 // Short is the default; Settings (More) > Intro changes it.
 // A second tap or key skips. Settings are in config/intro.js.
@@ -12,8 +11,7 @@
 import * as THREE from 'three';
 import './intro.css';
 import { INTRO } from '../../config/intro.js';
-import { createIntroSound } from './introSound.js';
-import { makeDrive, makeSkids, SKIDS } from './introDrive.js';
+import { makeDrive, makeSkids } from './introDrive.js';
 
 const VISIT = 'hd.intro';          // sessionStorage: already shown in this visit (tab)
 
@@ -21,7 +19,6 @@ const read = (key) => { try { return sessionStorage.getItem(key); } catch { retu
 const write = (key) => { try { sessionStorage.setItem(key, '1'); } catch { /* storage blocked */ } };
 const clamp = (x) => Math.min(1, Math.max(0, x));
 const ease = (x) => { const c = clamp(x); return c * c * (3 - 2 * c); };
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 export function shouldPlayIntro() {
   if (location.search.includes('nointro')) return false;
@@ -30,9 +27,9 @@ export function shouldPlayIntro() {
   return !read(VISIT);
 }
 
-// The robot, its green and gold edge lines, the floor it drives on, and a camera of its own
-const OUTER = /wheel|Chassis|Bumper|Top_Plate/;          // these parts make the main shape: green. Everything else: gold
-const FAR = 1.8, LIFT = 0.46;                             // while driving: how far away the camera is and how high it looks from
+// The robot, its green edge lines, the floor it drives on, and a camera of its own
+const OUTER = /wheel|Chassis|Bumper|Top_Plate/;          // these parts make the main shape: bright green. Everything else: darker green
+const FAR = 1.65, LIFT = 0.46;                            // how far away the camera is and how high it looks from
 
 function makeRobotView(root, model, seconds) {
   if (!model) return null;                       // no 3D model: the title still plays
@@ -62,7 +59,7 @@ function makeRobotView(root, model, seconds) {
   lean.add(robot);
 
   // Edges of every part that is big enough to see (tiny screws would turn the outline into a tangle)
-  const body = { green: [], gold: [] }, wheels = [], solids = [], masks = [];
+  const body = { green: [], inner: [] }, wheels = [], solids = [], masks = [];
   const a = new THREE.Vector3(), b = new THREE.Vector3();
   robot.traverse((o) => { if (/^wheel_(left|right)_(front|rear)$/.test(o.name)) wheels.push({ node: o, at: o.getWorldPosition(new THREE.Vector3()), green: [] }); });
   robot.traverse((o) => {
@@ -74,7 +71,7 @@ function makeRobotView(root, model, seconds) {
     solids.push({ mesh: o, opacity: o.material.opacity, clear });
     if (size < radius * 0.09) return;
     const wheel = wheels.find((w) => w.node === o.parent);
-    const list = wheel ? wheel.green : OUTER.test(o.name) ? body.green : body.gold;
+    const list = wheel ? wheel.green : OUTER.test(o.name) ? body.green : body.inner;
     const edges = new THREE.EdgesGeometry(o.geometry, 35);
     const p = edges.attributes.position;
     for (let i = 0; i < p.count; i += 2) {
@@ -101,7 +98,7 @@ function makeRobotView(root, model, seconds) {
     return lines;
   };
   addLines(body.green, INTRO.green);
-  addLines(body.gold, INTRO.gold);
+  addLines(body.inner, INTRO.inner);
   for (const w of wheels) w.lines = addLines(w.green, INTRO.green, w.at);
   // Invisible copies that only fill the depth buffer, so lines at the back stay hidden
   const hidden = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
@@ -138,7 +135,7 @@ function makeRobotView(root, model, seconds) {
       return ray.ray.intersectPlane(level, new THREE.Vector3()) || new THREE.Vector3();
     };
     skids?.dispose(); floor.clear();
-    drive = makeDrive(toFloor, seconds, radius);
+    drive = makeDrive(toFloor, seconds, radius, Math.cos(LIFT) * fit * FAR + radius * 1.4);
     skids = makeSkids(floor, drive, wheels.map((w) => w.at), radius);
   };
   resize();
@@ -156,18 +153,19 @@ function makeRobotView(root, model, seconds) {
 
   return {
     canvas, resize,
-    // k: 0..1 along the path.  far: 0 = close view, 1 = the wide driving view.  rush: 0..1, driving at the screen
-    draw({ k, far, drawn, solid, outline, rush = 0 }) {
+    // k: 0..1 along the path
+    draw({ k, drawn, fill }) {
       if (k > lastK) roll(k);
-      const p = drive.pose(k);
-      const lift = LIFT + (0.1 - LIFT) * ease(Math.sqrt(rush) * 1.25);        // the camera comes down to the robot's height as it charges
-      const near = 1.12 + (FAR - 1.12) * far;
-      const z = rush * (fit * near + radius * 1.3);               // past the camera, so it is really gone
-      place(near, lift, Math.min(z, fit * near * 0.6));             // keep looking at it as it comes
-      rig.position.set(p.x, 0, p.z + z);
+      const p = drive.pose(k), z = Math.max(0, p.z);
+      const close = clamp(z / (Math.cos(LIFT) * fit * FAR));                // 0 = front top view, 1 = at the camera
+      // as it comes, the camera sinks to the robot's height and keeps looking at it
+      place(FAR, LIFT + (0.1 - LIFT) * ease(close * 1.15), Math.min(z, fit * FAR * 0.55));
+      // while it lines up and comes at you, the real robot turns into green lines
+      const solid = fill * (1 - ease((k - drive.lined) / (0.5 / seconds))), outline = 1 - solid;
+      rig.position.set(p.x, 0, p.z);
       rig.rotation.y = p.yaw;
-      lean.rotation.set(p.pitch - (rush > 0 ? 0.05 * (1 - rush) : 0), 0, p.roll);
-      wheels.forEach((w, j) => { const turn = rolled[j] + z / w.at.y; w.node.rotation.x = turn; w.lines.rotation.x = turn; });
+      lean.rotation.set(p.pitch, 0, p.roll);
+      wheels.forEach((w, j) => { const turn = rolled[j]; w.node.rotation.x = turn; w.lines.rotation.x = turn; });
       for (const l of lineSets) {
         l.lines.visible = outline > 0;
         l.geo.setDrawRange(0, Math.floor(l.count * clamp(drawn)) * 2);
@@ -178,8 +176,8 @@ function makeRobotView(root, model, seconds) {
         s.mesh.material.transparent = s.clear || solid < 1;
         s.mesh.material.opacity = s.opacity * solid;
       }
-      for (const m of depth) m.visible = solid < 1 && rush < 0.8;
-      skids.draw(k, 1 - ease((k - 0.84) / 0.13));               // the marks fade as the camera comes close
+      for (const m of depth) m.visible = solid < 1 && close < 0.85;
+      skids.draw(k, 1 - ease((k - drive.lined) / (0.6 / seconds)));      // marks and smoke fade as it comes at you
       renderer.render(scene, camera);
     },
     dispose() {
@@ -191,46 +189,43 @@ function makeRobotView(root, model, seconds) {
   };
 }
 
-// The title, with every letter in its own block. Spaces are just gaps.
+// The title. Every line has two copies on top of it (a light and a dark green one).
+// When it glitches, the copies show thin slices of the text, pushed sideways, like a broken video signal.
 function makeTitle(root) {
   const page = root.appendChild(document.createElement('div'));
   page.id = 'intro-page';
   page.style.background = INTRO.background;
-  page.style.color = INTRO.ink;
-  const letters = [];
-  INTRO.lines.forEach((text, i) => {
+  page.style.opacity = '0';
+  const lines = INTRO.lines.map((text, i) => {
     const line = page.appendChild(document.createElement('div'));
     line.className = i === 1 ? 'intro-line big' : 'intro-line';
-    const inLine = [];
-    for (const word of text.split(' ')) {
-      const w = line.appendChild(document.createElement('span'));
-      w.className = 'intro-word';
-      for (const ch of word) {
-        const el = w.appendChild(document.createElement('span'));
-        el.className = 'intro-letter';
-        el.textContent = ch;
-        inLine.push({ el, ch });
+    const layers = [INTRO.ink, ...INTRO.ghosts].map((colour, j) => {
+      const layer = line.appendChild(document.createElement('span'));
+      layer.textContent = text;
+      layer.style.color = colour;
+      if (j) { layer.className = 'intro-ghost'; layer.setAttribute('aria-hidden', 'true'); }
+      return layer;
+    });
+    return { line, layers };
+  });
+  const rnd = (n) => (Math.random() - 0.5) * 2 * n;
+  // power: 0 = clean text, 1 = very broken.  out: 0..1, how far it is through disappearing
+  const glitch = (power, out = 0) => {
+    page.style.opacity = '1';
+    for (const { line, layers: [base, ...ghosts] } of lines) {
+      line.style.visibility = Math.random() < out ** 2 * 0.9 ? 'hidden' : 'visible';      // blinks off more and more
+      line.style.transform = power ? `translateX(${rnd(0.12 * power).toFixed(3)}em) skewX(${(Math.random() < 0.3 ? rnd(14 * power) : 0).toFixed(1)}deg)` : '';
+      // on the way out the text itself is cut away from the top and the bottom
+      base.style.clipPath = out ? `inset(${(Math.random() * 60 * out).toFixed(0)}% 0 ${(Math.random() * 60 * out).toFixed(0)}% 0)` : '';
+      for (const g of ghosts) {
+        const top = Math.random() * 80, tall = 8 + Math.random() * 22;
+        g.style.opacity = power ? '1' : '0';
+        g.style.clipPath = `inset(${top.toFixed(0)}% -1em ${Math.max(0, 100 - top - tall).toFixed(0)}% -1em)`;
+        g.style.transform = `translateX(${rnd(0.45 * power).toFixed(3)}em)`;
       }
     }
-    letters.push(...inLine);
-  });
-  // Each block keeps its normal width while it glitches, so the word does not wobble sideways
-  let widths = null;
-  // k: 0..1, how far the text is through glitching out. Letters break, melt, then disappear one by one.
-  const glitchOut = (k, newColours) => {
-    widths ??= letters.map((l) => l.el.offsetWidth);
-    letters.forEach((l, i) => {
-      const s = l.el.style;
-      s.width = `${widths[i]}px`;
-      const order = ((i * 7) % 11) / 11;                          // a mixed-up order
-      if (k > 0.55 + 0.42 * order) { s.visibility = 'hidden'; return; }
-      const sag = k * (0.4 + order);                              // some letters melt further than others
-      s.transform = `translateY(${(sag * 1.1 + (Math.random() - 0.5) * 0.6 * k).toFixed(2)}em) scaleY(${(1 + sag * 0.7).toFixed(2)})`;
-      l.el.textContent = Math.random() < 0.25 + 0.6 * k ? pick([...INTRO.glyphs]) : l.ch;
-      if (newColours) s.color = Math.random() < 0.3 ? pick(INTRO.glitchColours) : INTRO.ink;   // mostly white, small flashes of colour
-    });
   };
-  return { page, glitchOut };
+  return { page, glitch };
 }
 
 // length: 'short' or 'long', chosen in Settings (More)
@@ -242,17 +237,15 @@ export function playIntro(model, length) {
   root.hidden = false;
   document.body.classList.add('intro-on');         // the game pauses its drawing and music meanwhile
   const times = full ? INTRO.full : INTRO.short;
-  const view = makeRobotView(root, model, times.outline - INTRO.hold - times.drive);
+  const view = makeRobotView(root, model, times.gone - times.drive);
   if (view) view.canvas.style.opacity = '0';
-  const { page, glitchOut } = makeTitle(root);
+  const { glitch } = makeTitle(root);
   const gate = root.appendChild(document.createElement('button'));
   gate.id = 'tapstart';
   gate.textContent = 'Touch to play';
 
   return new Promise((resolve) => {
-    let sound = null, clock = 0, last = 0, lastJerk = 0, lastColour = 0, finished = false;
-    const done = {};                                // one-off events that already happened
-    const once = (key, fn) => { if (!done[key]) { done[key] = true; fn(); } };
+    let clock = 0, last = 0, lastJerk = 0, finished = false;
 
     const finish = () => {
       if (finished) return; finished = true;
@@ -264,45 +257,29 @@ export function playIntro(model, length) {
       root.classList.add('out');
       setTimeout(() => {
         root.hidden = true; root.classList.remove('out'); root.innerHTML = '';
-        view?.dispose(); sound?.stop();
+        view?.dispose();
         resolve();
       }, 450);
     };
 
-    // Both intros share this part: drive the path, turn into the outline, charge at the screen
+    // Both intros share this part: one drive without a stop, from the first metre until it is past the camera
     const robotFrame = (t, T) => {
-      const length = T.outline - INTRO.hold - T.drive;            // seconds of driving
-      const k = clamp((t - T.drive) / length);
-      const back = ease((t - T.outline) / 0.4);                   // real robot -> green and gold lines
-      const rush = clamp((t - T.rush) / (T.gone - T.rush)) ** 2;  // slow at first, then very fast
-      const solid = T.solid === undefined ? 1 - back : ease((t - T.solid) / 0.5) * (1 - back);
-      if (view) {
-        view.canvas.style.opacity = t < T.gone ? '1' : '0';
-        // the camera pulls back as it sets off and comes close again when it rolls to the front top view
-        const far = T.solid === undefined ? 1 - ease((k - 0.86) / 0.14) : ease(k / 0.16) * (1 - ease((k - 0.86) / 0.14));
-        if (t < T.gone) view.draw({ k, far, drawn: T.solid === undefined ? 1 : ease(t / T.solid), solid, outline: 1 - solid, rush });
-      }
-      if (t >= T.drive) once('rev', () => sound.play('rev', length));
-      SKIDS.forEach(([from, to], i) => { if (t >= T.drive + from * length) once(`skid${i}`, () => sound.play('skid', (to - from) * length)); });
-      if (t >= T.rush) once('signature', () => sound.play('signature'));
+      if (!view) return;
+      view.canvas.style.opacity = t < T.gone ? '1' : '0';
+      if (t >= T.gone) return;
+      const long = T.solid !== undefined;
+      view.draw({ k: clamp((t - T.drive) / (T.gone - T.drive)), drawn: long ? ease(t / T.solid) : 1, fill: long ? ease((t - T.solid) / 0.45) : 1 });
     };
 
     const fullFrame = (t) => {
       const T = INTRO.full;
-      once('ticks', () => sound.play('ticks'));
-      if (t >= T.solid) once('clunk', () => sound.play('clunk'));
       robotFrame(t, T);
-      // the text comes out of the black
-      const grow = 1 - (1 - clamp((t - T.page) / 0.5)) ** 3;
-      page.style.opacity = t >= T.page ? '1' : '0';
-      for (const line of page.children) line.style.transform = `scale(${(0.05 + 0.95 * grow).toFixed(3)})`;
-      if (t >= T.leave) {
-        once('stutter', () => sound.play('stutter'));
-        if (clock - lastJerk > 0.06) {
-          const newColours = clock - lastColour > 0.13;
-          glitchOut((t - T.leave) / (T.end - T.leave), newColours);
-          lastJerk = clock; if (newColours) lastColour = clock;
-        }
+      if (t >= T.page && clock - lastJerk > 0.055) {
+        lastJerk = clock;
+        const out = clamp((t - T.leave) / (T.end - T.leave));
+        const appearing = t < T.page + 0.3;
+        const burst = INTRO.bursts.some((at) => t - T.page > at && t - T.page < at + 0.16);
+        glitch(out > 0 ? 0.35 + 0.65 * out : appearing ? 0.7 : burst ? 0.3 : 0, out);
       }
       return t >= T.end;
     };
@@ -323,8 +300,7 @@ export function playIntro(model, length) {
     let started = false;
     const start = () => {
       if (started) return; started = true;
-      window.dispatchEvent(new Event('introstart'));   // the menu music stops while the intro sounds play
-      sound = createIntroSound();
+      window.dispatchEvent(new Event('introstart'));   // the menu music waits until the intro is over
       gate.remove();
       const skip = root.appendChild(document.createElement('button'));
       skip.id = 'intro-skip';
