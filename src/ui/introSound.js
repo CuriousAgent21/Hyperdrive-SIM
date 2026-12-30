@@ -36,13 +36,25 @@ export const CUES = {
       });
     }
   }),
-  // Flying into the centre: rushing air that rises, then stops short
-  rush: (rate) => strip(rate, 1.15, (add) => {
-    let a = 0, b = 0;
-    add(0, 1.15, (t) => {
-      const k = Math.min(0.9, 6.28 * 250 * 22 ** (t / 1.15) / rate);
-      a += k * (noise() - a); b += k * (a - b);
-      return (a - b) * (t / 1.15) ** 2 * 1.1 * Math.min(1, (1.15 - t) / 0.015);
+  // TEMPORARY rev, until the real sound file arrives: an electric motor that speeds up twice, once for each stretch
+  rev: (rate, length) => strip(rate, length, (add) => {
+    let phase = 0;
+    add(0, length, (t) => {
+      const k = t / length;
+      const go = Math.max(Math.sin(Math.PI * Math.min(1, k / 0.32)), k > 0.36 ? Math.sin(Math.PI * Math.min(1, (k - 0.36) / 0.36)) : 0, k > 0.8 ? 0.5 * Math.sin(Math.PI * (k - 0.8) / 0.2) : 0);
+      phase += (70 + 190 * go) / rate;
+      const hum = S(phase) + 0.5 * S(2 * phase) + 0.35 * S(3 * phase) + 0.2 * S(6.02 * phase);
+      return hum * (0.03 + 0.13 * go) * Math.min(1, t / 0.05, (length - t) / 0.1);
+    });
+  }),
+  // TEMPORARY skid, until the real sound file arrives: tyres squealing
+  skid: (rate, length) => strip(rate, length + 0.15, (add) => {
+    let a = 0, b = 0, p = 0;
+    add(0, length + 0.15, (t) => {
+      const k = t / (length + 0.15);
+      a += 0.35 * (noise() - a); b += 0.12 * (a - b);
+      p += (1150 - 330 * k + 45 * S(23 * t) + a * 260) / rate;
+      return ((a - b) * 0.55 + (S(p) + 0.5 * S(1.51 * p)) * 0.12) * Math.min(1, t / 0.04) * (1 - k) ** 0.7;
     });
   }),
   // The signature: three rising notes and a bright hit
@@ -80,8 +92,8 @@ export function createIntroSound() {
   out.connect(ctx.destination);
 
   return {
-    play(name) {
-      const samples = CUES[name](ctx.sampleRate);
+    play(name, seconds) {
+      const samples = CUES[name](ctx.sampleRate, seconds);
       const buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
       buffer.copyToChannel(samples, 0);
       const source = ctx.createBufferSource();
