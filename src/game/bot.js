@@ -13,6 +13,7 @@ import { MATCH } from '../../config/rules.js';
 import { BOT } from '../../config/bots.js';
 import { poleOfRing } from './scoring.js';
 import { alignedPole } from './assist.js';
+import { rightOfWay, goesFirst } from './rightOfWay.js';
 import { INNER, inSourceZone, inDropZone, stationCentre, stationRects, circleInside } from './geometry.js';
 
 const DEG = Math.PI / 180;
@@ -65,7 +66,10 @@ export class Bot {
         if (r === this.robot) continue;
         const q = r.body.translation(); const ox = p.x - q.x, oz = p.z - q.z; const d = Math.hypot(ox, oz);
         // a robot a PERSON drives gets more room and a firmer push (people can't be expected to dodge a bot)
-        const person = !r.bot, range = person ? BOT.humanSpace : 0.75, gain = person ? 2.0 : 1.6;
+        const person = !r.bot, range = person ? BOT.humanSpace : 0.75;
+        // going first? then lean away from the other robot much less, so it drives on instead of dancing
+        const first = BOT.rightOfWay.on && goesFirst(this.robot, r);
+        const gain = (person ? 2.0 : 1.6) * (first ? BOT.rightOfWay.winnerPush : 1);
         if (d < range && d > 1e-3) { const w = (range - d) / range; ax += (ox / d) * w * gain; az += (oz / d) * w * gain; }
         // slow down when another robot is right ahead, so a bot never rams (and never shoves a person's robot)
         const along = -(ox * fx + oz * fz), side = Math.abs(ox * fz - oz * fx);
@@ -99,6 +103,16 @@ export class Bot {
     if (Math.abs(err) > 0.9) fwd = 0;
     this.drive(fwd, turn);
     return { err, dist };
+  }
+
+  // Drive a short way to a clear spot. Backs up if the spot is behind, so it does not have to turn right round.
+  #moveAside({ x, z }) {
+    const p = this.pose();
+    let err = wrap(Math.atan2(x - p.x, z - p.z) - p.yaw);
+    const back = Math.abs(err) > Math.PI / 2;
+    if (back) err = wrap(err + Math.PI);
+    const fwd = Math.abs(err) > 0.9 ? 0 : 0.7 * Math.cos(err);
+    this.drive(back ? -fwd : fwd, clamp(err * 2.2, -1, 1));
   }
 
   // True until the bots are told to go to their Space Station (LEVEL UP). Before that they keep away from it.
@@ -303,6 +317,10 @@ export class Bot {
       this.drive(-0.6, this.unstickTurn);
     } else {
       this.#think(dt);
+      // right of way: a robot with a more important job is coming, so let it pass
+      const row = rightOfWay(this);
+      if (row?.wait) { this.drive(0, 0); this.note = 'waiting to let a robot pass'; }
+      else if (row?.moveTo) { this.#moveAside(row.moveTo); this.note = 'making way'; }
       // stuck? (trying to drive but not moving)
       const v = r.body.linvel();
       const trying = Math.abs(this.cmd.left + this.cmd.right) / 2 > 0.3;
