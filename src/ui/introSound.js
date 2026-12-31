@@ -1,6 +1,6 @@
 // src/ui/introSound.js
-// The intro sounds are made in code, one sample at a time, so there are no sound files.
-// Each function in CUES returns the samples of one sound. `rate` = samples per second.
+// Two sounds are made in code, one sample at a time: each function in CUES returns the samples of one sound.
+// The others are recordings in public/sfx/. `rate` = samples per second.
 import { INTRO } from '../../config/intro.js';
 
 const S = (x) => Math.sin(2 * Math.PI * x);
@@ -25,26 +25,6 @@ export const CUES = {
       add(i * 0.115, 0.06, (t) => (S(f * t) + 0.3 * S(2.7 * f * t)) * env(t, 0.06, 70) * 0.22);
     }
   }),
-  // Robot turns solid: metal "clunk-click"
-  clunk: (rate) => strip(rate, 0.5, (add) => {
-    for (const [at, loud] of [[0, 0.55], [0.16, 0.4]]) {
-      let n = 0;
-      add(at, 0.3, (t) => {
-        n += 0.5 * (noise() - n);
-        const metal = [310, 523, 877, 1409, 2210].reduce((sum, f, i) => sum + S(f * t) * Math.exp(-t * (18 + i * 7)), 0);
-        return (n * Math.exp(-t * 90) * 1.2 + metal * 0.35) * loud * Math.min(1, t / 0.002);
-      });
-    }
-  }),
-  // Flying into the centre: rushing air that rises, then stops short
-  rush: (rate) => strip(rate, 1.15, (add) => {
-    let a = 0, b = 0;
-    add(0, 1.15, (t) => {
-      const k = Math.min(0.9, 6.28 * 250 * 22 ** (t / 1.15) / rate);
-      a += k * (noise() - a); b += k * (a - b);
-      return (a - b) * (t / 1.15) ** 2 * 1.1 * Math.min(1, (1.15 - t) / 0.015);
-    });
-  }),
   // The signature: three rising notes and a bright hit
   signature: (rate) => strip(rate, 1.7, (add) => {
     [659.25, 830.61, 1318.5].forEach((f, i) => {
@@ -58,16 +38,16 @@ export const CUES = {
       return (n * 0.25 * Math.exp(-t * 14) + S(220 * t) * 0.45 * Math.exp(-t * 7)) * Math.min(1, t / 0.003);
     });
   }),
-  // Text glitches out: short digital stutters
-  stutter: (rate) => strip(rate, 1.2, (add) => {
-    for (let at = 0; at < 1.15; at += 0.085) {
-      const f = 300 + Math.random() * 1800, length = 0.025 + Math.random() * 0.03;
-      add(at, length, (t) => Math.sign(S(f * t)) * 0.09 * env(t, length, 10));
-    }
-  }),
 };
 
-export function createIntroSound() {
+const FILES = ['click', 'skid', 'riser', 'glitch'];
+// Start downloading the recordings. A file that fails to load is simply silent.
+export function loadSoundFiles() {
+  return Object.fromEntries(FILES.map((name) => [name,
+    fetch(`./sfx/${name}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null)]));
+}
+
+export function createIntroSound(files) {
   let muted = false;
   try { muted = !!JSON.parse(localStorage.getItem('hyperdrive.music.v1') || '{}').muted; } catch { /* storage blocked */ }
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -81,13 +61,21 @@ export function createIntroSound() {
 
   return {
     play(name) {
-      const samples = CUES[name](ctx.sampleRate);
-      const buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
-      buffer.copyToChannel(samples, 0);
-      const source = ctx.createBufferSource();
-      source.buffer = buffer;
-      source.connect(out);
-      source.start();
+      const start = (buffer) => {
+        if (ctx.state === 'closed') return;
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.connect(out);
+        source.start();
+      };
+      if (CUES[name]) {
+        const samples = CUES[name](ctx.sampleRate);
+        const buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
+        buffer.copyToChannel(samples, 0);
+        start(buffer);
+        return;
+      }
+      files[name].then((data) => data && ctx.decodeAudioData(data.slice(0))).then((b) => b && start(b)).catch(() => {});
     },
     stop() { ctx.close().catch(() => {}); },
   };
