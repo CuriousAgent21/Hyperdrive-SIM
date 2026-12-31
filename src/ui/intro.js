@@ -1,19 +1,22 @@
 // src/ui/intro.js
 // The opening animation.
-//   Every visit starts on "Touch to play". There are no intro sounds for now.
+//   Every visit starts on "Touch to play". Sounds are in introSound.js.
 //   Long intro:   the robot draws itself in green lines and turns solid. It drives to the bottom left corner and skids
 //                 round, drives to the centre top, skids to face you and keeps going: it turns into its green outline
-//                 while it drives at the screen, until it is gone. The title flickers on, then glitches away.
+//                 while it drives at the screen, until it is gone. The title rises out of the dark, then glitches away.
 //   Short intro:  the same drive, faster, with no drawing at the start and no title.
-// Short is the default; Settings (More) > Intro changes it.
+// The very first visit is always long. After that Settings (More) > Intro chooses; short is the default.
 // A second tap or key skips. Settings are in config/intro.js.
 // Testing: ?intro (show it again), ?intro=full, ?intro=short, ?nointro (skip).
 import * as THREE from 'three';
 import './intro.css';
 import { INTRO } from '../../config/intro.js';
+import { createIntroSound, loadIntroSounds } from './introSound.js';
 import { makeDrive, makeSkids } from './introDrive.js';
 
 const VISIT = 'hd.intro';          // sessionStorage: already shown in this visit (tab)
+const SEEN = 'hd.introSeen';       // localStorage: this browser has already had the long intro once
+const firstVisit = () => { try { return !localStorage.getItem(SEEN); } catch { return false; } };
 
 const read = (key) => { try { return sessionStorage.getItem(key); } catch { return null; } };
 const write = (key) => { try { sessionStorage.setItem(key, '1'); } catch { /* storage blocked */ } };
@@ -42,6 +45,9 @@ function makeRobotView(root, model, seconds) {
   const lamp = new THREE.DirectionalLight(0xffffff, 2);
   lamp.position.set(1, 2, 1.5);
   scene.add(lamp);
+  const rim = new THREE.DirectionalLight(0xcfe8ff, 2.5);     // from behind, so the black tyres stand out from the black floor
+  rim.position.set(-0.6, 1.4, -2);
+  scene.add(rim);
 
   const robot = model.clone(true);
   const box = new THREE.Box3().setFromObject(robot);
@@ -153,15 +159,19 @@ function makeRobotView(root, model, seconds) {
 
   return {
     canvas, resize,
+    get lined() { return drive.lined; },
+    get skids() { return drive.skids; },
     // k: 0..1 along the path
     draw({ k, drawn, fill }) {
       if (k > lastK) roll(k);
-      const p = drive.pose(k), z = Math.max(0, p.z);
+      const p = drive.pose(k);
+      const z = k > drive.lined ? Math.max(0, p.z) : 0;      // the camera stands still until the robot drives at the screen
       const close = clamp(z / (Math.cos(LIFT) * fit * FAR));                // 0 = front top view, 1 = at the camera
       // as it comes, the camera sinks to the robot's height and keeps looking at it
       place(FAR, LIFT + (0.1 - LIFT) * ease(close * 1.15), Math.min(z, fit * FAR * 0.55));
       // while it lines up and comes at you, the real robot turns into green lines
       const solid = fill * (1 - ease((k - drive.lined) / (0.5 / seconds))), outline = 1 - solid;
+      canvas.style.filter = outline > 0 ? `drop-shadow(0 0 4px rgba(57, 255, 20, ${(0.7 * outline).toFixed(2)}))` : 'none';      // only the lines glow
       rig.position.set(p.x, 0, p.z);
       rig.rotation.y = p.yaw;
       lean.rotation.set(p.pitch, 0, p.roll);
@@ -225,36 +235,50 @@ function makeTitle(root) {
       }
     }
   };
-  return { page, glitch };
+  // The title rises out of the dark: k 0 = black, 1 = there
+  const rise = (k) => {
+    page.style.opacity = '1';
+    lines.forEach(({ line }, i) => {
+      const e = ease(k * 1.5 - i * 0.25);
+      line.style.opacity = e.toFixed(3);
+      line.style.transform = `translateY(${((1 - e) * 0.6).toFixed(3)}em)`;
+    });
+  };
+  return { glitch, rise };
 }
 
 // length: 'short' or 'long', chosen in Settings (More)
 export function playIntro(model, length) {
   const root = document.getElementById('intro');
   const forced = /intro=(full|short)/.exec(location.search)?.[1];
-  const full = forced ? forced === 'full' : length === 'long';
+  const full = forced ? forced === 'full' : length === 'long' || firstVisit();
   root.innerHTML = '';
   root.hidden = false;
   document.body.classList.add('intro-on');         // the game pauses its drawing and music meanwhile
   const times = full ? INTRO.full : INTRO.short;
   const view = makeRobotView(root, model, times.gone - times.drive);
   if (view) view.canvas.style.opacity = '0';
-  const { glitch } = makeTitle(root);
+  const { glitch, rise } = makeTitle(root);
+  const files = loadIntroSounds();
   const gate = root.appendChild(document.createElement('button'));
   gate.id = 'tapstart';
   gate.textContent = 'Touch to play';
 
   return new Promise((resolve) => {
-    let clock = 0, last = 0, lastJerk = 0, finished = false;
+    let sound = null, clock = 0, last = 0, lastJerk = 0, finished = false;
+    const done = {};                                // sounds that have already started
+    const once = (key, fn) => { if (!done[key]) { done[key] = true; fn(); } };
 
     const finish = () => {
       if (finished) return; finished = true;
       write(VISIT);
+      if (full) try { localStorage.setItem(SEEN, '1'); } catch { /* storage blocked */ }
       window.removeEventListener('keydown', onKey, true);
       window.removeEventListener('resize', view?.resize);
       document.body.classList.remove('intro-on');
       window.dispatchEvent(new Event('introdone'));  // the Home music starts now
       root.classList.add('out');
+      sound?.stop();
       setTimeout(() => {
         root.hidden = true; root.classList.remove('out'); root.innerHTML = '';
         view?.dispose();
@@ -267,20 +291,26 @@ export function playIntro(model, length) {
       if (!view) return;
       view.canvas.style.opacity = t < T.gone ? '1' : '0';
       if (t >= T.gone) return;
-      const long = T.solid !== undefined;
-      view.draw({ k: clamp((t - T.drive) / (T.gone - T.drive)), drawn: long ? ease(t / T.solid) : 1, fill: long ? ease((t - T.solid) / 0.45) : 1 });
+      const long = T.solid !== undefined, length = T.gone - T.drive, k = clamp((t - T.drive) / length);
+      view.draw({ k, drawn: long ? ease(t / T.solid) : 1, fill: long ? ease((t - T.solid) / 0.45) : 1 });
+      view.skids.forEach(([from, to], i) => { if (k >= from + 0.03) once(`skid${i}`, () => sound.play('skid', { length: (to - from) * length + 0.25, volume: i ? 0.7 : 1 })); });
+      // the riser is loudest at INTRO.riserPeak, so start it that much earlier; it stops when the robot reaches the screen
+      const charge = (1 - view.lined) * length;
+      if (k >= view.lined) once('riser', () => sound.play('riser', { from: Math.max(0, INTRO.riserPeak - charge), length: charge }));
     };
 
     const fullFrame = (t) => {
       const T = INTRO.full;
       robotFrame(t, T);
-      if (t >= T.page && clock - lastJerk > 0.055) {
-        lastJerk = clock;
-        const out = clamp((t - T.leave) / (T.end - T.leave));
-        const appearing = t < T.page + 0.3;
-        const burst = INTRO.bursts.some((at) => t - T.page > at && t - T.page < at + 0.16);
-        glitch(out > 0 ? 0.35 + 0.65 * out : appearing ? 0.7 : burst ? 0.3 : 0, out);
-      }
+      if (t >= T.solid) once('click', () => sound.play('click'));      // the robot is assembled
+      if (t >= T.leave) {
+        once('glitch', () => sound.play('glitch'));
+        if (clock - lastJerk > 0.05) {
+          lastJerk = clock;
+          const out = clamp((t - T.leave) / (T.end - T.leave));
+          glitch(0.35 + 0.65 * out, out);
+        }
+      } else if (t >= T.page) rise((t - T.page) / INTRO.rise);
       return t >= T.end;
     };
 
@@ -301,6 +331,7 @@ export function playIntro(model, length) {
     const start = () => {
       if (started) return; started = true;
       window.dispatchEvent(new Event('introstart'));   // the menu music waits until the intro is over
+      sound = createIntroSound(files);
       gate.remove();
       const skip = root.appendChild(document.createElement('button'));
       skip.id = 'intro-skip';

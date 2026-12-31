@@ -21,6 +21,8 @@ const CORNERS = [
   { at: 7, before: 0.5, after: 1.9, angle: 48 },
 ];
 
+const MAX_TURN = 620;       // degrees per second
+
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (x) => { const c = clamp(x, 0, 1); return c * c * (3 - 2 * c); };
 const mix = (list, f) => { const i = clamp(Math.floor(f), 0, list.length - 2), u = clamp(f - i, 0, 1); return list[i] + (list[i + 1] - list[i]) * u; };
@@ -63,7 +65,15 @@ export function makeDrive(toFloor, seconds, radius, exit) {
     const x = (f - (c.at - c.before)) / (c.before + c.after);
     return x <= 0 || x >= 1 ? sum : sum - c.angle * Math.PI / 180 * Math.sin(Math.PI * x ** 0.8) ** 2;
   }, 0);
-  const at = (k) => { const n = find(k), f = mix(place, n); return { x: mix(X, n), z: mix(Z, n), yaw: mix(head, n) + slip(f), f }; };
+  // A real robot is heavy, so it cannot spin in an instant. Smooth its turning until no turn is faster than MAX_TURN.
+  // (On an upright phone the first corner is so tight that it needs this most.)
+  const M = 400, FASTEST = MAX_TURN * Math.PI / 180 * seconds / M;
+  let yaws = Array.from({ length: M + 1 }, (_, i) => { const n = find(i / M); return mix(head, n) + slip(mix(place, n)); });
+  const tooFast = () => yaws.some((y, i) => i && Math.abs(y - yaws[i - 1]) > FASTEST);
+  for (let pass = 0; pass < 400 && tooFast(); pass++) {
+    yaws = yaws.map((y, i) => (yaws[Math.max(0, i - 3)] + y + yaws[Math.min(M, i + 3)]) / 3);
+  }
+  const at = (k) => { const n = find(k); return { x: mix(X, n), z: mix(Z, n), yaw: mix(yaws, clamp(k, 0, 1) * M) }; };
   const d = 0.01, dt = 2 * d * seconds;
   const speed = (k) => {
     const a = at(k - d), b = at(k + d), s = (clamp(k + d, 0, 1) - clamp(k - d, 0, 1)) * seconds;
@@ -84,35 +94,62 @@ export function makeDrive(toFloor, seconds, radius, exit) {
 
 // Tyre marks and smoke. Everything is worked out before the drive starts; draw(k) only shows the part up to now.
 export function makeSkids(group, drive, wheels, radius) {
-  const steps = Math.round(drive.seconds * 90), half = radius * 0.034;
-  const pos = [], when = [], puffs = [];
+  const steps = Math.round(drive.seconds * 120), half = radius * 0.05;
+  const puffs = [], ribbons = [];
   const wheelAt = (p, w) => {
     const s = Math.sin(p.yaw), c = Math.cos(p.yaw);
     return { x: p.x + w.x * c + w.z * s, z: p.z - w.x * s + w.z * c };
   };
-  let old = null;
-  for (let i = 0; i <= steps; i++) {
-    const k = i / steps, p = drive.pose(k), now = wheels.map((w) => wheelAt(p, w));
-    wheels.forEach((w, j) => {
-      const slide = Math.abs(p.side - p.turn * w.z);         // how fast this wheel slides sideways
-      const sliding = slide > radius * 0.5 && drive.skids.some(([a, b]) => k > a && k < b);
-      if (sliding && old) {
-        const a = old[j], b = now[j], dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz) || 1;
-        const nx = -dz / len * half, nz = dx / len * half;
-        pos.push(a.x - nx, 0, a.z - nz, a.x + nx, 0, a.z + nz, b.x + nx, 0, b.z + nz,
-          a.x - nx, 0, a.z - nz, b.x + nx, 0, b.z + nz, b.x - nx, 0, b.z - nz);
-        when.push(k);
-        if ((i + j) % 4 === 0) puffs.push({ k, x: b.x, z: b.z, vx: (Math.random() - 0.5) * radius * 0.7, vz: (Math.random() - 0.5) * radius * 0.7, size: 0.7 + Math.random() * 0.6 });
+  const poses = Array.from({ length: steps + 1 }, (_, i) => drive.pose(i / steps));
+  // The two back wheels swing out in a skid, so they leave the marks: one smooth dark stripe each
+  for (const w of wheels.filter((o) => o.z < 0)) {
+    const spots = poses.map((p) => wheelAt(p, w));
+    for (const [from, to] of drive.skids) {
+      const first = Math.floor(from * steps), last = Math.ceil(to * steps);
+      const pos = [], uv = [], strength = [], index = [];
+      let along = 0;
+      for (let i = first; i <= last; i++) {
+        const o = spots[Math.max(0, i - 2)], n = spots[Math.min(steps, i + 2)], c = spots[i];
+        const dx = n.x - o.x, dz = n.z - o.z, len = Math.hypot(dx, dz) || 1;
+        const nx = -dz / len * half, nz = dx / len * half, u = (i - first) / (last - first);
+        if (i > first) along += Math.hypot(c.x - spots[i - 1].x, c.z - spots[i - 1].z) / (half * 2);
+        pos.push(c.x - nx, 0, c.z - nz, c.x + nx, 0, c.z + nz);
+        uv.push(0, along, 1, along);
+        const dark = smooth(u / 0.25) * smooth((1 - u) / 0.4);               // starts softly, fades out as the tyres grip again
+        strength.push(dark, dark);
+        const v = (i - first) * 2;
+        if (i < last) index.push(v, v + 1, v + 3, v, v + 3, v + 2);
+        if (dark > 0.35 && i % 5 === 0) puffs.push({ k: i / steps, x: c.x, z: c.z, vx: (Math.random() - 0.5) * radius * 0.7, vz: (Math.random() - 0.5) * radius * 0.7, size: 0.8 + Math.random() * 0.6 });
       }
-    });
-    old = now;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geo.setAttribute('strength', new THREE.Float32BufferAttribute(strength, 1));
+      geo.setIndex(index);
+      ribbons.push({ geo, first, last });
+    }
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  const ink = new THREE.MeshBasicMaterial({ color: 0x4a504c, transparent: true, side: THREE.DoubleSide, depthWrite: false });
-  const marks = group.add(new THREE.Mesh(geo, ink)).children.at(-1);
-  marks.position.y = radius * 0.004;
-  marks.frustumCulled = false;
+  // Rubber on the floor: soft edges, thin grooves from the tyre, and a little unevenness along the way
+  const ink = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: { fade: { value: 1 } },
+    vertexShader: 'attribute float strength; varying float s; varying vec2 u; void main() { s = strength; u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float fade; varying float s; varying vec2 u;
+      float rough(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+        return mix(fract(sin(i * 12.9898) * 43758.5), fract(sin((i + 1.0) * 12.9898) * 43758.5), f); }
+      void main() {
+        float edge = smoothstep(0.0, 0.18, u.x) * smoothstep(1.0, 0.82, u.x);
+        float grooves = 0.72 + 0.28 * cos(u.x * 25.13);
+        float patchy = 0.75 + 0.25 * rough(u.y * 2.5 + floor(u.x * 4.0) * 7.0);
+        gl_FragColor = vec4(vec3(0.46, 0.47, 0.48), s * edge * grooves * patchy * fade);
+      }`,
+  });
+  for (const r of ribbons) {
+    const mesh = new THREE.Mesh(r.geo, ink);
+    mesh.position.y = radius * 0.004;
+    mesh.frustumCulled = false;
+    group.add(mesh);
+  }
 
   const paint = document.createElement('canvas');
   paint.width = paint.height = 64;
@@ -127,10 +164,8 @@ export function makeSkids(group, drive, wheels, radius) {
   }
   return {
     draw(k, fade) {
-      let n = 0;
-      while (n < when.length && when[n] <= k) n++;
-      geo.setDrawRange(0, n * 6);
-      ink.opacity = 0.65 * fade;
+      for (const r of ribbons) r.geo.setDrawRange(0, clamp(Math.floor(k * steps) - r.first, 0, r.last - r.first) * 6);
+      ink.uniforms.fade.value = fade;
       for (const p of puffs) {
         const age = (k - p.k) * drive.seconds, life = 0.75;
         p.sprite.visible = fade > 0 && age > 0 && age < life;
@@ -138,9 +173,9 @@ export function makeSkids(group, drive, wheels, radius) {
         const a = age / life;
         p.sprite.position.set(p.x + p.vx * age, radius * (0.12 + 0.3 * a), p.z + p.vz * age);
         p.sprite.scale.setScalar(radius * p.size * (0.25 + 0.75 * a));
-        p.sprite.material.opacity = 0.2 * fade * (1 - a) * Math.min(1, a / 0.12);
+        p.sprite.material.opacity = 0.13 * fade * (1 - a) * Math.min(1, a / 0.12);
       }
     },
-    dispose() { geo.dispose(); ink.dispose(); texture.dispose(); for (const p of puffs) p.sprite.material.dispose(); },
+    dispose() { for (const r of ribbons) r.geo.dispose(); ink.dispose(); texture.dispose(); for (const p of puffs) p.sprite.material.dispose(); },
   };
 }

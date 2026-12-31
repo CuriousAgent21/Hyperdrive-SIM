@@ -6,11 +6,13 @@ export const INTRO = {
   background: '#000000',                               // the screen the title appears on (always black)
   ink: '#39ff14',                                      // colour of the title
   ghosts: ['#b6ffa8', '#14720a'],                      // light and dark green slices when the title glitches
-  bursts: [0.75, 1.25],                                // small glitches while the title is on screen (seconds after it appears)
+  rise: 1.0,                                           // seconds the title takes to rise out of the dark
+  sfxVolume: 0.6,                                      // 0 = silent, 1 = loudest
+  riserPeak: 2.1,                                      // where sfx/riser.mp3 is loudest (seconds)
   // The second at which each part STARTS
   //   draw: lines appear   solid: becomes the real robot   drive: sets off   gone: past the camera
   //   page: the title appears   leave: the title glitches away
-  full: { draw: 0, solid: 1.5, drive: 1.9, gone: 6.5, page: 6.55, leave: 8.2, end: 9.0 },
+  full: { draw: 0, solid: 1.5, drive: 1.9, gone: 6.5, page: 6.6, leave: 8.6, end: 9.65 },
   // Short intro: the same drive but faster, no drawing and no title
   short: { drive: 0.1, gone: 3.4, end: 3.45 },
 };
