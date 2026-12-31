@@ -11,9 +11,9 @@ export const INTRO = {
   softClick: 0.35,                                     // how loud the click is for each part (the last one is always 1)
   riserPeak: 2.1,                                      // where sfx/riser.mp3 is loudest (seconds)
   // The second at which each part STARTS
-  //   drive: sets off (the assembly before it lasts 1.75 s, see introBuild.js)   gone: past the camera
+  //   drive: sets off (the assembly before it lasts 2.6 s, see introBuild.js)   gone: past the camera
   //   page: the title appears   leave: the title glitches away
-  full: { drive: 1.85, gone: 6.45, page: 6.55, leave: 8.55, end: 9.6 },
+  full: { drive: 2.75, gone: 7.35, page: 7.45, leave: 9.45, end: 10.5 },
   // Short intro: the same drive but faster, no assembly and no title
   short: { drive: 0.1, gone: 3.4, end: 3.45 },
 };

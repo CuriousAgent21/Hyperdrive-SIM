@@ -33,7 +33,7 @@ const PARTS = [
   [/^claw_left$/, 1.46, 0.3, [4.5, 0.8, 1.5], [0, -2.6, 0]],
   [/^claw_right$/, 1.46, 0.3, [-4.5, 0.8, 1.5], [0, 2.6, 0], true],
 ];
-const PACE = 1.2;                   // 1 = the times above; bigger = slower
+const PACE = 1.8;                   // 1 = the times above; bigger = slower
 export const BUILT = 1.46 * PACE;   // the last part has locked in
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -106,7 +106,7 @@ export function makeBuild(scene, robot, yaw, radius, solids) {
       const last = t - BUILT, flash = last > 0 ? Math.exp(-last * 9) : 0;
       for (const u of units) {
         const f = clamp((t - (u.at - u.flight)) / u.flight), after = t - u.at;
-        const away = after < 0 ? 1 - f ** 1.8 : -0.012 * Math.exp(-after * 22) * Math.sin(after * 60);     // faster and faster, then a tiny bounce
+        const away = after < 0 ? 1 - f ** 1.2 : -0.012 * Math.exp(-after * 22) * Math.sin(after * 60);     // a nearly steady speed, then a tiny bounce
         for (const s of u.meshes) {
           s.mesh.visible = f > 0;
           if (!s.glow || u.plain) continue;
