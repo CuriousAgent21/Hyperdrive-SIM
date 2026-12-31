@@ -8,11 +8,12 @@ export const INTRO = {
   ghosts: ['#b6ffa8', '#14720a'],                      // light and dark green slices when the title glitches
   rise: 1.0,                                           // seconds the title takes to rise out of the dark
   sfxVolume: 0.6,                                      // 0 = silent, 1 = loudest
+  softClick: 0.35,                                     // how loud the click is for each part (the last one is always 1)
   riserPeak: 2.1,                                      // where sfx/riser.mp3 is loudest (seconds)
   // The second at which each part STARTS
-  //   draw: lines appear   solid: becomes the real robot   drive: sets off   gone: past the camera
+  //   drive: sets off (the assembly before it lasts 1.75 s, see introBuild.js)   gone: past the camera
   //   page: the title appears   leave: the title glitches away
-  full: { draw: 0, solid: 1.5, drive: 1.9, gone: 6.5, page: 6.6, leave: 8.6, end: 9.65 },
-  // Short intro: the same drive but faster, no drawing and no title
+  full: { drive: 1.85, gone: 6.45, page: 6.55, leave: 8.55, end: 9.6 },
+  // Short intro: the same drive but faster, no assembly and no title
   short: { drive: 0.1, gone: 3.4, end: 3.45 },
 };

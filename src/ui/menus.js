@@ -24,7 +24,7 @@ const HINTS = {
   'arena:neon': 'Neon: a dark arena with glowing lines. Looks only.',
   'arena:real': 'Real arena: the pale floor, like the real one.',
   'intro:short': 'Short intro: your robot drives, skids and rushes past. You see it from your next visit.',
-  'intro:long': 'Long intro: the robot is drawn, drives and skids, then the title shows. You see it from your next visit.',
+  'intro:long': 'Long intro: the robot is built, drives and skids, then the title shows. You see it from your next visit.',
   arcade: 'Arcade: the robot never slips or tips, it goes exactly where the wheels say.',
   realistic: 'Realistic: four wheels with grip and motor force. Robots can push each other, slide and tip on the Space Station.',
   on: 'Test mode: the Settings panel stays open DURING the match so you can try values live. Normal matches only show Settings before and after.',

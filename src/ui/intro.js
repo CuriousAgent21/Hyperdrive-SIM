@@ -1,10 +1,10 @@
 // src/ui/intro.js
 // The opening animation.
 //   Every visit starts on "Touch to play". Sounds are in introSound.js.
-//   Long intro:   the robot draws itself in green lines and turns solid. It drives to the bottom left corner and skids
+//   Long intro:   the robot's parts fly in and lock together (introBuild.js). It drives to the bottom left corner and skids
 //                 round, drives to the centre top, skids to face you and keeps going: it turns into its green outline
 //                 while it drives at the screen, until it is gone. The title rises out of the dark, then glitches away.
-//   Short intro:  the same drive, faster, with no drawing at the start and no title.
+//   Short intro:  the same drive, faster, with no assembly at the start and no title.
 // The very first visit is always long. After that Settings (More) > Intro chooses; short is the default.
 // A second tap or key skips. Settings are in config/intro.js.
 // Testing: ?intro (show it again), ?intro=full, ?intro=short, ?nointro (skip).
@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import './intro.css';
 import { INTRO } from '../../config/intro.js';
 import { createIntroSound, loadIntroSounds } from './introSound.js';
+import { makeBuild, BUILT } from './introBuild.js';
 import { makeDrive, makeSkids } from './introDrive.js';
 
 const VISIT = 'hd.intro';          // sessionStorage: already shown in this visit (tab)
@@ -34,7 +35,7 @@ export function shouldPlayIntro() {
 const OUTER = /wheel|Chassis|Bumper|Top_Plate/;          // these parts make the main shape: bright green. Everything else: darker green
 const FAR = 1.65, LIFT = 0.46;                            // how far away the camera is and how high it looks from
 
-function makeRobotView(root, model, seconds) {
+function makeRobotView(root, model, seconds, assemble) {
   if (!model) return null;                       // no 3D model: the title still plays
   const canvas = root.appendChild(document.createElement('canvas'));
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -91,7 +92,6 @@ function makeRobotView(root, model, seconds) {
   });
   const lineSets = [];
   const addLines = (segments, color, at) => {
-    segments.sort((s, t) => (s[1] + s[4]) - (t[1] + t[4]));   // drawn from the floor upwards
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(segments.flat(), 3));
     const mat = new THREE.LineBasicMaterial({ color, transparent: true });
@@ -100,7 +100,7 @@ function makeRobotView(root, model, seconds) {
     lines.frustumCulled = false;
     if (at) lines.position.copy(at);
     lean.add(lines);
-    lineSets.push({ geo, mat, lines, count: segments.length });
+    lineSets.push({ geo, mat, lines });
     return lines;
   };
   addLines(body.green, INTRO.green);
@@ -145,6 +145,7 @@ function makeRobotView(root, model, seconds) {
     skids = makeSkids(floor, drive, wheels.map((w) => w.at), radius);
   };
   resize();
+  const build = assemble ? makeBuild(scene, robot, drive.pose(0).yaw, radius, solids) : null;
   // how far every wheel has rolled, by adding up small steps (tank drive: left and right wheels turn differently)
   const rolled = wheels.map(() => 0);
   let lastK = 0;
@@ -160,9 +161,10 @@ function makeRobotView(root, model, seconds) {
   return {
     canvas, resize,
     get lined() { return drive.lined; },
+    get clicks() { return build ? build.clicks : []; },
     get skids() { return drive.skids; },
-    // k: 0..1 along the path
-    draw({ k, drawn, fill }) {
+    // k: 0..1 along the path.  t: seconds since the intro started (for the assembly)
+    draw({ k, t }) {
       if (k > lastK) roll(k);
       const p = drive.pose(k);
       const z = k > drive.lined ? Math.max(0, p.z) : 0;      // the camera stands still until the robot drives at the screen
@@ -170,15 +172,13 @@ function makeRobotView(root, model, seconds) {
       // as it comes, the camera sinks to the robot's height and keeps looking at it
       place(FAR, LIFT + (0.1 - LIFT) * ease(close * 1.15), Math.min(z, fit * FAR * 0.55));
       // while it lines up and comes at you, the real robot turns into green lines
-      const solid = fill * (1 - ease((k - drive.lined) / (0.5 / seconds))), outline = 1 - solid;
-      canvas.style.filter = outline > 0 ? `drop-shadow(0 0 4px rgba(57, 255, 20, ${(0.7 * outline).toFixed(2)}))` : 'none';      // only the lines glow
+      const solid = 1 - ease((k - drive.lined) / (0.5 / seconds)), outline = 1 - solid;
       rig.position.set(p.x, 0, p.z);
       rig.rotation.y = p.yaw;
       lean.rotation.set(p.pitch, 0, p.roll);
       wheels.forEach((w, j) => { const turn = rolled[j]; w.node.rotation.x = turn; w.lines.rotation.x = turn; });
       for (const l of lineSets) {
         l.lines.visible = outline > 0;
-        l.geo.setDrawRange(0, Math.floor(l.count * clamp(drawn)) * 2);
         l.mat.opacity = outline;
       }
       for (const s of solids) {
@@ -186,13 +186,17 @@ function makeRobotView(root, model, seconds) {
         s.mesh.material.transparent = s.clear || solid < 1;
         s.mesh.material.opacity = s.opacity * solid;
       }
+      const { dip, glow } = build ? build.draw(t) : { dip: 0, glow: 0 };      // after the lines above: it hides parts that are not here yet
+      lean.position.y = dip;
+      const shine = Math.max(0.7 * outline, glow);                            // flying parts and green lines glow
+      canvas.style.filter = shine > 0.01 ? `drop-shadow(0 0 4px rgba(57, 255, 20, ${shine.toFixed(2)}))` : 'none';
       for (const m of depth) m.visible = solid < 1 && close < 0.85;
       skids.draw(k, 1 - ease((k - drive.lined) / (0.6 / seconds)));      // marks and smoke fade as it comes at you
       renderer.render(scene, camera);
     },
     dispose() {
       for (const l of lineSets) { l.geo.dispose(); l.mat.dispose(); }
-      hidden.dispose(); skids.dispose();
+      hidden.dispose(); skids.dispose(); build?.dispose();
       for (const s of solids) s.mesh.material.dispose();
       renderer.dispose(); renderer.forceContextLoss();
     },
@@ -256,7 +260,7 @@ export function playIntro(model, length) {
   root.hidden = false;
   document.body.classList.add('intro-on');         // the game pauses its drawing and music meanwhile
   const times = full ? INTRO.full : INTRO.short;
-  const view = makeRobotView(root, model, times.gone - times.drive);
+  const view = makeRobotView(root, model, times.gone - times.drive, full);
   if (view) view.canvas.style.opacity = '0';
   const { glitch, rise } = makeTitle(root);
   const files = loadIntroSounds();
@@ -291,8 +295,8 @@ export function playIntro(model, length) {
       if (!view) return;
       view.canvas.style.opacity = t < T.gone ? '1' : '0';
       if (t >= T.gone) return;
-      const long = T.solid !== undefined, length = T.gone - T.drive, k = clamp((t - T.drive) / length);
-      view.draw({ k, drawn: long ? ease(t / T.solid) : 1, fill: long ? ease((t - T.solid) / 0.45) : 1 });
+      const length = T.gone - T.drive, k = clamp((t - T.drive) / length);
+      view.draw({ k, t });
       view.skids.forEach(([from, to], i) => { if (k >= from + 0.03) once(`skid${i}`, () => sound.play('skid', { length: (to - from) * length + 0.25, volume: i ? 0.7 : 1 })); });
       // the riser is loudest at INTRO.riserPeak, so start it that much earlier; it stops when the robot reaches the screen
       const charge = (1 - view.lined) * length;
@@ -302,7 +306,8 @@ export function playIntro(model, length) {
     const fullFrame = (t) => {
       const T = INTRO.full;
       robotFrame(t, T);
-      if (t >= T.solid) once('click', () => sound.play('click'));      // the robot is assembled
+      view?.clicks.forEach((at, i) => { if (t >= at) once(`lock${i}`, () => sound.play('click', { volume: INTRO.softClick })); });      // parts locking in
+      if (view && t >= BUILT) once('click', () => sound.play('click'));      // the claw snaps on: the robot is complete
       if (t >= T.leave) {
         once('glitch', () => sound.play('glitch'));
         if (clock - lastJerk > 0.05) {
