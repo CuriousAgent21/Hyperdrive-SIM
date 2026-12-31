@@ -5,6 +5,8 @@
 //                 round, drives to the centre top, skids to face you and keeps going: it turns into its green outline
 //                 while it drives at the screen, until it is gone. The title rises out of the dark, then glitches away.
 //   Short intro:  the same drive, faster, with no assembly at the start and no title.
+//   On a phone there is no room to drive around. Long: slow assembly, straight at the screen, title.
+//   Short: fast assembly, straight at the screen.
 // The very first visit is always long. After that Settings (More) > Intro chooses; short is the default.
 // A second tap or key skips. Settings are in config/intro.js.
 // Testing: ?intro (show it again), ?intro=full, ?intro=short, ?nointro (skip).
@@ -12,8 +14,8 @@ import * as THREE from 'three';
 import './intro.css';
 import { INTRO } from '../../config/intro.js';
 import { createIntroSound, loadIntroSounds } from './introSound.js';
-import { makeBuild, BUILT } from './introBuild.js';
-import { makeDrive, makeSkids } from './introDrive.js';
+import { makeBuild } from './introBuild.js';
+import { makeCharge, makeDrive, makeSkids } from './introDrive.js';
 
 const VISIT = 'hd.intro';          // sessionStorage: already shown in this visit (tab)
 const SEEN = 'hd.introSeen';       // localStorage: this browser has already had the long intro once
@@ -33,9 +35,11 @@ export function shouldPlayIntro() {
 
 // The robot, its green edge lines, the floor it drives on, and a camera of its own
 const OUTER = /wheel|Chassis|Bumper|Top_Plate/;          // these parts make the main shape: bright green. Everything else: darker green
-const FAR = 1.65, LIFT = 0.46;                            // how far away the camera is and how high it looks from
+const LIFT = 0.46;                                        // how high the camera looks from
 
-function makeRobotView(root, model, seconds, assemble) {
+// pace: how slow the assembly is (0 = none).  phone: no driving around, straight at the screen
+function makeRobotView(root, model, seconds, pace, phone) {
+  const FAR = phone ? 1.3 : 1.65;                // how far away the camera is
   if (!model) return null;                       // no 3D model: the title still plays
   const canvas = root.appendChild(document.createElement('canvas'));
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -141,11 +145,12 @@ function makeRobotView(root, model, seconds, assemble) {
       return ray.ray.intersectPlane(level, new THREE.Vector3()) || new THREE.Vector3();
     };
     skids?.dispose(); floor.clear();
-    drive = makeDrive(toFloor, seconds, radius, Math.cos(LIFT) * fit * FAR + radius * 1.4);
+    const exit = Math.cos(LIFT) * fit * FAR + radius * 1.4;                   // this far past the camera
+    drive = phone ? makeCharge(seconds, radius, exit) : makeDrive(toFloor, seconds, radius, exit);
     skids = makeSkids(floor, drive, wheels.map((w) => w.at), radius);
   };
   resize();
-  const build = assemble ? makeBuild(scene, robot, drive.pose(0).yaw, radius, solids) : null;
+  const build = pace ? makeBuild(scene, robot, drive.pose(0).yaw, radius, solids, pace, camera.aspect < 1) : null;
   // how far every wheel has rolled, by adding up small steps (tank drive: left and right wheels turn differently)
   const rolled = wheels.map(() => 0);
   let lastK = 0;
@@ -161,6 +166,7 @@ function makeRobotView(root, model, seconds, assemble) {
   return {
     canvas, resize,
     get lined() { return drive.lined; },
+    get built() { return build?.built; },
     get clicks() { return build ? build.clicks : []; },
     get skids() { return drive.skids; },
     // k: 0..1 along the path.  t: seconds since the intro started (for the assembly)
@@ -259,8 +265,9 @@ export function playIntro(model, length) {
   root.innerHTML = '';
   root.hidden = false;
   document.body.classList.add('intro-on');         // the game pauses its drawing and music meanwhile
-  const times = full ? INTRO.full : INTRO.short;
-  const view = makeRobotView(root, model, times.gone - times.drive, full);
+  const phone = Math.min(window.innerWidth, window.innerHeight) < INTRO.phoneSize;
+  const plan = phone ? INTRO.phone : INTRO.laptop, times = full ? plan.full : plan.short;
+  const view = makeRobotView(root, model, times.gone - times.drive, times.pace, phone);
   if (view) view.canvas.style.opacity = '0';
   const { glitch, rise } = makeTitle(root);
   const files = loadIntroSounds();
@@ -297,6 +304,8 @@ export function playIntro(model, length) {
       if (t >= T.gone) return;
       const length = T.gone - T.drive, k = clamp((t - T.drive) / length);
       view.draw({ k, t });
+      view.clicks.forEach((at, i) => { if (t >= at) once(`lock${i}`, () => sound.play('click', { volume: INTRO.softClick })); });      // parts locking in
+      if (view.built && t >= view.built) once('click', () => sound.play('click'));      // the claw snaps on: the robot is complete
       view.skids.forEach(([from, to], i) => { if (k >= from + 0.03) once(`skid${i}`, () => sound.play('skid', { length: (to - from) * length + 0.25, volume: i ? 0.7 : 1 })); });
       // the riser is loudest at INTRO.riserPeak, so start it that much earlier; it stops when the robot reaches the screen
       const charge = (1 - view.lined) * length;
@@ -304,10 +313,8 @@ export function playIntro(model, length) {
     };
 
     const fullFrame = (t) => {
-      const T = INTRO.full;
+      const T = times;
       robotFrame(t, T);
-      view?.clicks.forEach((at, i) => { if (t >= at) once(`lock${i}`, () => sound.play('click', { volume: INTRO.softClick })); });      // parts locking in
-      if (view && t >= BUILT) once('click', () => sound.play('click'));      // the claw snaps on: the robot is complete
       if (t >= T.leave) {
         once('glitch', () => sound.play('glitch'));
         if (clock - lastJerk > 0.05) {
@@ -321,8 +328,8 @@ export function playIntro(model, length) {
 
     const shortFrame = (t) => {
       if (!view) return true;
-      robotFrame(t, INTRO.short);
-      return t >= INTRO.short.end;
+      robotFrame(t, times);
+      return t >= times.end;
     };
 
     const frame = (now) => {

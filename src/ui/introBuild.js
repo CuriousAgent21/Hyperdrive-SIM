@@ -2,6 +2,7 @@
 // Main body first, then the wheels, the electronics, the arm, and last the claw, which snaps onto the arm.
 import * as THREE from 'three';
 
+// These times are for pace 1. The pace is in config/intro.js: 2 = twice as slow.
 // Every line: [which parts, when the part locks in (s), how long it flies (s), where it comes from, how it tumbles, big lock?]
 //   where from: x = right, y = up, z = towards you, measured in robot sizes. The first line that fits a part is used.
 //   tumble: turns round the x, y and z axis (in radians) that it unwinds on the way in.
@@ -33,13 +34,14 @@ const PARTS = [
   [/^claw_left$/, 1.46, 0.3, [4.5, 0.8, 1.5], [0, -2.6, 0]],
   [/^claw_right$/, 1.46, 0.3, [-4.5, 0.8, 1.5], [0, 2.6, 0], true],
 ];
-const PACE = 1.8;                   // 1 = the times above; bigger = slower
-export const BUILT = 1.46 * PACE;   // the last part has locked in
+const LAST = 1.46;                  // when the last part locks in
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
 // robot: the model.  yaw: which way it faces.  radius: its size.  solids: its meshes with their own materials.
-export function makeBuild(scene, robot, yaw, radius, solids) {
+// pace: how slow.  tall: an upright phone, where parts have more room to come from above and below than from the sides.
+export function makeBuild(scene, robot, yaw, radius, solids, pace, tall) {
+  const built = LAST * pace;
   robot.updateMatrixWorld(true);
   const turnBack = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -yaw);
   const units = [];
@@ -48,7 +50,7 @@ export function makeBuild(scene, robot, yaw, radius, solids) {
     const line = PARTS.find(([name]) => name.test(o.name)) || PARTS.find(([name]) => name.test(o.name.replace(/^acrylic_/, '')));
     if (!line) return;
     const [, when, long, from, tumble, big] = line;
-    const at = Array.isArray(when) ? when.map((x) => x * PACE) : when * PACE, flight = long * PACE;
+    const at = Array.isArray(when) ? when.map((x) => x * pace) : when * pace, flight = long * pace;
     const meshes = [];
     o.traverse((m) => {                                   // the claw hangs on the arm, but it is a part of its own
       if (!m.isMesh) return;
@@ -56,12 +58,14 @@ export function makeBuild(scene, robot, yaw, radius, solids) {
       const s = solids.find((x) => x.mesh === m);
       if (s) meshes.push(s);
     });
+    const [x, y, z] = from, side = Math.abs(x);
+    const start = tall && side > 2 ? [x * 0.45, y + (z > 0 ? -0.6 : 0.6) * side, z] : from;
     const parentRest = o.parent.matrixWorld.clone();
     const unit = {
       node: o, flight, tumble, big, meshes, wheel: /^wheel_/.test(o.name), plain: /^body_[34]$/.test(o.name),      // the red and blue panels keep their colour
       rest: o.matrixWorld.clone(), back: parentRest.invert(),
       centre: new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()),
-      from: new THREE.Vector3(...from).multiplyScalar(radius).applyQuaternion(turnBack),
+      from: new THREE.Vector3(...start).multiplyScalar(radius).applyQuaternion(turnBack),
       position: o.position.clone(), quaternion: o.quaternion.clone(), scale: o.scale.clone(),
     };
     if (Array.isArray(at)) small.push([unit, at]); else unit.at = at;
@@ -99,11 +103,12 @@ export function makeBuild(scene, robot, yaw, radius, solids) {
   const move = new THREE.Matrix4(), step = new THREE.Matrix4(), offset = new THREE.Vector3(), green = new THREE.Color(0x39ff14);
   let finished = false;
   return {
-    clicks: units.filter((u) => u.big && u.at < BUILT).map((u) => u.at),
+    built,
+    clicks: units.filter((u) => u.big && u.at < built).map((u) => u.at),
     // t: seconds since the intro started. Returns how much the whole robot is pushed down by the last lock, and the glow.
     draw(t) {
       if (finished) return { dip: 0, glow: 0 };
-      const last = t - BUILT, flash = last > 0 ? Math.exp(-last * 9) : 0;
+      const last = t - built, flash = last > 0 ? Math.exp(-last * 9) : 0;
       for (const u of units) {
         const f = clamp((t - (u.at - u.flight)) / u.flight), after = t - u.at;
         const away = after < 0 ? 1 - f ** 1.2 : -0.012 * Math.exp(-after * 22) * Math.sin(after * 60);     // a nearly steady speed, then a tiny bounce

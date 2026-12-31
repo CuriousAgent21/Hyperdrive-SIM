@@ -92,6 +92,17 @@ export function makeDrive(toFloor, seconds, radius, exit) {
   return { pose, seconds, lined: reach(CORNERS[1].at + 1.2), skids: CORNERS.map((c) => [reach(c.at - c.before), reach(c.at + c.after)]) };
 }
 
+// On a phone there is no room to drive around: the robot just comes straight at the screen, faster and faster.
+export function makeCharge(seconds, radius, exit) {
+  const pose = (k) => {
+    const c = clamp(k, 0, 1);
+    return { x: 0, z: exit * c ** 2.2, yaw: 0, turn: 0, side: 0, roll: 0,
+      forward: exit * 2.2 * c ** 1.2 / seconds,
+      pitch: -0.07 * Math.sin(Math.PI * Math.min(1, c * 1.6)) };       // the front lifts a little as it launches
+  };
+  return { pose, seconds, lined: 0.08, skids: [] };
+}
+
 // Tyre marks and smoke. Everything is worked out before the drive starts; draw(k) only shows the part up to now.
 export function makeSkids(group, drive, wheels, radius) {
   const steps = Math.round(drive.seconds * 120), half = radius * 0.05;
