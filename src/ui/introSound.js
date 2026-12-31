@@ -1,94 +1,40 @@
-// src/ui/introSound.js
-// The intro sounds are made in code, one sample at a time, so there are no sound files.
-// Each function in CUES returns the samples of one sound. `rate` = samples per second.
+// src/ui/introSound.js - the four recorded sounds of the intro (public/sfx).
+// The files download while "Touch to play" is showing. Browsers only let us make sound after a tap, click or key.
 import { INTRO } from '../../config/intro.js';
 
-const S = (x) => Math.sin(2 * Math.PI * x);
-const noise = () => Math.random() * 2 - 1;
-// quick start, then fades away: bigger `decay` = shorter sound
-const env = (t, length, decay) => Math.max(0, Math.min(1, t / 0.003, (length - t) / 0.01)) * Math.exp(-t * decay);
-// make an empty strip of `length` seconds, then add parts into it: add(start, length, (t) => value)
-function strip(rate, length, build) {
-  const data = new Float32Array(Math.round(rate * length));
-  build((at, dur, fn) => {
-    const start = Math.round(at * rate);
-    for (let i = 0; i < dur * rate && start + i < data.length; i++) data[start + i] += fn(i / rate);
-  });
-  return data;
-}
+export const loadIntroSounds = () => Object.fromEntries(['click', 'skid', 'riser', 'glitch'].map((name) =>
+  [name, fetch(`sfx/${name}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null)]));
 
-export const CUES = {
-  // Green lines draw: soft ticks that climb in pitch
-  ticks: (rate) => strip(rate, 1.75, (add) => {
-    for (let i = 0; i < 15; i++) {
-      const f = 700 * 2 ** (i / 9);
-      add(i * 0.115, 0.06, (t) => (S(f * t) + 0.3 * S(2.7 * f * t)) * env(t, 0.06, 70) * 0.22);
-    }
-  }),
-  // Robot turns solid: metal "clunk-click"
-  clunk: (rate) => strip(rate, 0.5, (add) => {
-    for (const [at, loud] of [[0, 0.55], [0.16, 0.4]]) {
-      let n = 0;
-      add(at, 0.3, (t) => {
-        n += 0.5 * (noise() - n);
-        const metal = [310, 523, 877, 1409, 2210].reduce((sum, f, i) => sum + S(f * t) * Math.exp(-t * (18 + i * 7)), 0);
-        return (n * Math.exp(-t * 90) * 1.2 + metal * 0.35) * loud * Math.min(1, t / 0.002);
-      });
-    }
-  }),
-  // Flying into the centre: rushing air that rises, then stops short
-  rush: (rate) => strip(rate, 1.15, (add) => {
-    let a = 0, b = 0;
-    add(0, 1.15, (t) => {
-      const k = Math.min(0.9, 6.28 * 250 * 22 ** (t / 1.15) / rate);
-      a += k * (noise() - a); b += k * (a - b);
-      return (a - b) * (t / 1.15) ** 2 * 1.1 * Math.min(1, (1.15 - t) / 0.015);
-    });
-  }),
-  // The signature: three rising notes and a bright hit
-  signature: (rate) => strip(rate, 1.7, (add) => {
-    [659.25, 830.61, 1318.5].forEach((f, i) => {
-      const length = i === 2 ? 1.4 : 0.5;
-      add(i * 0.13, length, (t) => (S(f * t) + 0.5 * S(2 * f * t) * Math.exp(-t * 5) + 0.2 * S(3 * f * t) * Math.exp(-t * 9))
-        * env(t, length, i === 2 ? 2.6 : 7) * 0.28);
-    });
-    let n = 0;
-    add(0.26, 0.6, (t) => {
-      n += 0.7 * (noise() - n);
-      return (n * 0.25 * Math.exp(-t * 14) + S(220 * t) * 0.45 * Math.exp(-t * 7)) * Math.min(1, t / 0.003);
-    });
-  }),
-  // Text glitches out: short digital stutters
-  stutter: (rate) => strip(rate, 1.2, (add) => {
-    for (let at = 0; at < 1.15; at += 0.085) {
-      const f = 300 + Math.random() * 1800, length = 0.025 + Math.random() * 0.03;
-      add(at, length, (t) => Math.sign(S(f * t)) * 0.09 * env(t, length, 10));
-    }
-  }),
-};
-
-export function createIntroSound() {
-  let muted = false;
-  try { muted = !!JSON.parse(localStorage.getItem('hyperdrive.music.v1') || '{}').muted; } catch { /* storage blocked */ }
-  const AC = window.AudioContext || window.webkitAudioContext;
-  if (muted || !AC) return { play() {}, stop() {} };
-
-  const ctx = new AC();               // made inside the first tap, so the browser allows sound
-  ctx.resume().catch(() => {});
+export function createIntroSound(files) {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx || !INTRO.sfxVolume) return { play() {}, stop() {} };
+  const ctx = new Ctx();
   const out = ctx.createGain();
   out.gain.value = INTRO.sfxVolume;
   out.connect(ctx.destination);
-
+  ctx.resume?.();
+  const ready = {};
+  for (const [name, file] of Object.entries(files)) {
+    file.then((data) => data && ctx.decodeAudioData(data, (buffer) => { ready[name] = buffer; }, () => {}));
+  }
   return {
-    play(name) {
-      const samples = CUES[name](ctx.sampleRate);
-      const buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
-      buffer.copyToChannel(samples, 0);
-      const source = ctx.createBufferSource();
-      source.buffer = buffer;
-      source.connect(out);
-      source.start();
+    // from: where in the file to start.  length: stop after this many seconds (with a tiny fade, so it does not click)
+    play(name, { from = 0, length = 0, volume = 1 } = {}) {
+      if (!ready[name]) return;                    // still loading: the picture goes on without it
+      const source = ctx.createBufferSource(), level = ctx.createGain(), now = ctx.currentTime;
+      source.buffer = ready[name];
+      level.gain.value = volume;
+      source.connect(level).connect(out);
+      source.start(now, from);
+      if (length) {
+        level.gain.setValueAtTime(volume, now + Math.max(0, length - 0.05));
+        level.gain.linearRampToValueAtTime(0, now + length);
+        source.stop(now + length);
+      }
     },
-    stop() { ctx.close().catch(() => {}); },
+    stop() {
+      out.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+      setTimeout(() => ctx.close().catch(() => {}), 400);
+    },
   };
 }
