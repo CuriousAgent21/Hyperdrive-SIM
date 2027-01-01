@@ -1,0 +1,8 @@
+/* Training mode: the key box and the REC sign */
+.social-box input[type="password"] { width: 100%; box-sizing: border-box; padding: 10px; font-size: 20px; text-align: center; letter-spacing: .3em;
+  color: var(--text); background: rgba(0, 0, 0, 0.4); border: 1px solid var(--line); border-radius: 8px; }
+.social-box input::placeholder { letter-spacing: 0; font-size: 14px; }
+.social-box form[hidden] { display: none; }
+#rec-badge { position: fixed; left: 10px; bottom: 10px; z-index: 12; padding: 4px 9px; border-radius: 8px; pointer-events: none;
+  font-size: 12px; font-weight: 700; color: #ff6b6b; background: rgba(0, 0, 0, 0.6); }
+#rec-badge[hidden] { display: none; }
