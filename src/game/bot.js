@@ -45,7 +45,7 @@ export class Bot {
     robot.setSpeedScale(BOT.speedPercent);
   }
 
-  set(state, target = this.target) { this.state = state; this.t = 0; this.target = target; this.final = false; this.aim = null; }
+  set(state, target = this.target) { this.state = state; this.t = 0; this.target = target; this.final = false; this.aim = null; this.staged = false; }
 
   // ---------- small driving helpers ----------
   pose() { const p = this.robot.body.translation(); return { x: p.x, z: p.z, yaw: this.robot.yaw() }; }
@@ -103,6 +103,17 @@ export class Bot {
     if (Math.abs(err) > 0.9) fwd = 0;
     this.drive(fwd, turn);
     return { err, dist };
+  }
+
+  // How fast to go now: slow for careful moves, a boost on a long clear run, otherwise the level's speed.
+  #speedNow(careful) {
+    // carrying the Payload to the Drop Zone is only careful once it is there (turning round and reversing)
+    const carrying = this.state === 'deliverPayload' && !this.reversing && !this.staged;
+    if (careful && !carrying) return BOT.closeSpeedPercent;
+    const p = this.pose();
+    const far = this.goal && Math.hypot(this.goal.x - p.x, this.goal.z - p.z) > BOT.boostFarther;
+    const clear = this.match.robots.every((o) => o === this.robot || Math.hypot(o.body.translation().x - p.x, o.body.translation().z - p.z) > BOT.boostClear);
+    return far && clear ? BOT.boostPercent : BOT.speedPercent;
   }
 
   // Rule G4.18: never drive, forwards or backwards, into an opponent that is in its own Vault Zone. Turning is still allowed.
@@ -233,7 +244,7 @@ export class Bot {
   // ---------- choosing ----------
   starburst() { return this.match.starburst[this.robot.squad].active; }
 
-  // Bot Squads use their Payloads: robot 1 right away, robot 2 once robot 1's Payload is scored.
+  // Bot Squads use their Payloads: robot 1 right away, robot 2 only once robot 1's Payload is scored.
   // Easy bots don't run this play at all; Medium and Hard both do.
   wantsPayload() {
     const r = this.robot, m = this.match;
@@ -241,12 +252,8 @@ export class Bot {
     if (this.payloadGaveUp || (m.humanSquads.has(r.squad) && !BOT.autoHumanPlayer) || !r.payload || r.payload.state !== 'reserve') return false;
     if (m.timer.remaining < BOT.payloadLastStart) return false;
     if (r.slot === 0 || m.humanSquads.has(r.squad)) return true;   // on a person's Squad the bot fetches its Payload right away, the person drives robot 1
-    // Double Payload (both robots score their own Payload = Payload Bonus): robot 2 goes as soon as robot 1 has its Payload
-    // out of the Source Zone (so they don't crowd the corner), or has given up, or it has been scored.
-    if (m.score[r.squad].payloadScored) return true;
-    const mate = m.bots.find((b) => b !== this && b.robot.squad === r.squad && b.robot.payload);
-    if (!mate) return true;
-    return (mate.robot.payload.state !== 'reserve' && mate.state !== 'getPayload') || mate.payloadGaveUp;
+    // Robot 2 waits until the Squad has a Payload in its Drop Zone, so the two never get in each other's way.
+    return !!m.score[r.squad].payloadScored;
   }
 
   pickRing() {
@@ -356,7 +363,7 @@ export class Bot {
     this.#vaultGuard();
     // full speed to cross the field, a little slower for careful moves
     const careful = ['grip', 'place', 'release', 'deliverPayload', 'dumpWait', 'dock', 'docked'].includes(this.state) || (this.state === 'approach' && this.final);
-    r.setSpeedScale(careful ? BOT.closeSpeedPercent : BOT.speedPercent);
+    r.setSpeedScale(this.#speedNow(careful));
     r.setDrive(this.cmd.left, this.cmd.right, dt);
     r.setManipulator(this.armDir, 0, dt);
   }
@@ -519,8 +526,9 @@ export class Bot {
         if (!this.reversing) {
           // Two Payloads must both fit in the Drop Zone: robot 1 puts its Payload near the diagonal, robot 2 shifted along the wall
           const so = r.slot === 0 ? 0 : BOT.payloadSecondOffset;
-          const d = this.navigate(dx * (INNER - 0.8 - so), dz * (INNER - 0.8 + so), 1);
-          if (d < 0.08) { const err = this.face(yawOut); if (Math.abs(err) < 0.05) { this.reversing = true; this.revT = 0; } }
+          // Once close enough, stop driving at the spot and only turn. A skid-steer robot circling a point can spin for ever.
+          if (this.staged) { const err = this.face(yawOut); if (Math.abs(err) < 0.08) { this.reversing = true; this.staged = false; this.revT = 0; } }
+          else if (this.navigate(dx * (INNER - 0.8 - so), dz * (INNER - 0.8 + so), 1) < BOT.payloadStageClose) this.staged = true;
         } else {
           this.revT += dt;
           const err = wrap(yawOut - p.yaw);
