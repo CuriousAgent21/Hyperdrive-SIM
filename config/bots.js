@@ -47,6 +47,7 @@ export const BOT = {
     winnerPush: 0.3,   // the robot going first is pushed away from the other one only this much (1 = as before)
     deadlockAfter: 10, // s one bot has been giving way without a break: the bot going first then picks another CORE
   },
+  vaultGuard: 0.6,             // m between robot centres: this close to an opponent in its own Vault Zone, a bot never drives toward it (rule G4.18)
   humanPlayerEvery: 2.5,       // s, a bot Squad's Human Player adds a CORE this often...
   humanPlayerKeep: 2,          // ...while fewer than this many of its CORE lie in the Source Zone
   payloadSecondOffset: 0.10,   // m: robot 2 stages this far along the Drop Zone wall, so its Payload lands beside robot 1's (both must fit inside the triangle)
