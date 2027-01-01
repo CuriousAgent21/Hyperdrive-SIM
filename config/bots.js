@@ -35,6 +35,19 @@ export const BOT = {
   dockRetryAfter: 20,          // s: a bot that has not got onto its Space Station after this long tries from the other end
   redockAfter: 2.5,            // s: a docked bot that is not on the platform any more goes and docks again
   dockStartsAfterLevelUp: 2,   // s after LEVEL UP starts, bots go to their Space Station
+  // Right of way (src/game/rightOfWay.js): the robot with the more important job goes first, the other gets out of its way.
+  // These are game settings, not physics. All distances are in metres, measured between robot centres.
+  rightOfWay: {
+    on: true,          // false = the old behaviour
+    range: 0.9,        // only think about a robot closer than this
+    look: 0.9,         // how much of its route ahead counts as "its way"
+    room: 0.45,        // closer to its way than this = I am in the way
+    waitRange: 0.7,    // closer than this and our routes cross = I wait
+    step: 0.45,        // how far aside I drive to let it pass
+    winnerPush: 0.3,   // the robot going first is pushed away from the other one only this much (1 = as before)
+    deadlockAfter: 10, // s one bot has been giving way without a break: the bot going first then picks another CORE
+  },
+  vaultGuard: 0.6,             // m between robot centres: this close to an opponent in its own Vault Zone, a bot never drives toward it (rule G4.18)
   humanPlayerEvery: 2.5,       // s, a bot Squad's Human Player adds a CORE this often...
   humanPlayerKeep: 2,          // ...while fewer than this many of its CORE lie in the Source Zone
   payloadSecondOffset: 0.10,   // m: robot 2 stages this far along the Drop Zone wall, so its Payload lands beside robot 1's (both must fit inside the triangle)
