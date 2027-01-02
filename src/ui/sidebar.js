@@ -34,7 +34,7 @@ export function startSidebar() {
   shade.onclick = () => open(false);
   $('side-close').onclick = () => open(false);
   window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && document.body.classList.contains('side-open')) open(false); });
-  menu.addEventListener('click', (e) => { if (e.target.closest('#mapping, #tut2')) open(false); });
+  menu.addEventListener('click', (e) => { if (e.target.closest('#mapping, #tut2, #training-btn')) open(false); });
 
   // Only on the Home screen: never during a match.
   const sync = () => {

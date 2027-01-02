@@ -33,6 +33,7 @@ import { startSocial } from './ui/social.js';
 import { startAccount } from './ui/account.js';
 import { startShards } from './ui/shards.js';
 import { startBoard } from './ui/board.js';
+import { startTraining } from './ui/training.js';
 import { matchFacts } from './game/rewards.js';
 import { startPopups } from './ui/popups.js';
 import { playIntro, shouldPlayIntro } from './ui/intro.js';
@@ -155,6 +156,9 @@ async function main() {
   const account = startAccount(); // sign in with email, or play as a guest
   const shards = startShards();   // Shards and ranking points (config/rewards.js)
   const board = startBoard();     // the leaderboard button (under Sign in)
+  // secure training mode (More -> Training): only matches a person drives, never the tutorial
+  const training = startTraining({ match, allowed: !tut && Object.keys(match.players).length > 0,
+    info: { mode: options.mode, setup: options.setup, difficulty: options.difficulty, assist: easy, testMode, device: options.device } });
   const menus = new Menus({
     keysets, activeSet, input,
     onShow: (which) => { music(which); account.screen(which); social.screen(which); shards.screen(which); board.screen(which); },
@@ -235,6 +239,7 @@ async function main() {
     if (document.body.classList.contains('intro-on')) { requestAnimationFrame(frame); return; }   // the intro covers the screen
     if (!paused || !match.started) clock.advance(dt);
     match.frame(paused && match.started ? 0 : dt);
+    training.update(paused);
     looks.update();
     menus.updateBar(match);
     if (tutorial) tutorial.update(dt);
@@ -245,6 +250,7 @@ async function main() {
     hud.update({ cameraMode: cameras.mode, match });
     if (match.ended && !overShown) {
       overShown = true; paused = true; menus.showOver(match);
+      training.finished();
       shards.matchFinished(testMode ? null : matchFacts(match, { setup: options.setup, difficulty: options.difficulty, assist: easy }));
       // a full match that somebody played (not the tutorial, "Watch bots" or End game)
       if (!tut && !match.endedEarly && Object.keys(match.players).length) {
