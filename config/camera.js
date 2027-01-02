@@ -9,6 +9,13 @@ export const CAMERA = {
     fov: 60,
     lookAt: [0, 0, 0],         // field centre
   },
+  firstPerson: {              // the normal view: from your own robot, looking where it drives
+    back: 0.10,               // m behind the middle of the robot
+    height: 0.34,             // m above the middle of the robot
+    lookAhead: 0.55,          // m in front of the robot it looks at
+    lookHeight: -0.05,        // m above (+) or below (-) the middle of the robot it looks at
+    fov: 72,
+  },
   field: {                    // high view of the whole field (good for 2 players)
     position: [0, 3.9, -3.1],
     fov: 52,

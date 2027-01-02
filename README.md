@@ -55,7 +55,7 @@ On a touch screen the game shows on-screen controls (add `?touch` to the address
 
 Tab hides the info panel. "Menu" pauses the match.
 
-**Cameras (C):** one player: driver station, then behind your robot, then the whole field, then a free orbit (mouse). Two players: the game starts in **split screen**, with the left half following Player 1 and the right half following Player 2. Press C for the whole field or the orbit view.
+**Cameras (C):** one player: first person (from your robot, the normal view), then driver station, then behind your robot, then the whole field, then a free orbit (mouse). Two players: the game starts in **split screen**, with the left half showing Player 1's first-person view and the right half Player 2's. Press C for the whole field or the orbit view.
 
 **Bots stay away from the Space Stations** until LEVEL UP (last 30 s), so they don't climb them or get stuck under the ramps. `stationKeepOut` in `config/bots.js` is the extra gap in metres; 0 turns it off.
 
