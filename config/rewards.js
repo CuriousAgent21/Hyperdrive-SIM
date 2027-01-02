@@ -22,7 +22,8 @@ export const WIN_FLOOR = 5;
 // Everything is multiplied together
 export const MULTIPLIERS = {
   result: { win: 2, draw: 1, loss: 0.5 },
-  difficulty: { easy: 1, medium: 1.5, hard: 2, ultra: 3 },   // the bots
+  difficulty: { easy: 1, medium: 1.5, hard: 2, ultra: 3,    // the bots
+    d1: 1, d2: 1, d3: 1, d4: 1, d5: 1, d6: 1, d7: 1, d8: 1, d9: 1, d10: 1 },   // precision levels (the server also gives 1x)
   practice: 1,                                     // "Practice alone": Shards only
   assist: 1 / 3,                                   // Assist Mode on
 };

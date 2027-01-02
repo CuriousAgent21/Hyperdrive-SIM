@@ -273,8 +273,17 @@ export class Bot {
     return best;
   }
 
+  // A random aiming error for one placement (bell-shaped, BOT.errorMm wide in x and in z).
+  sampleMiss() {
+    if (!BOT.errorMm) return { x: 0, z: 0 };
+    const size = (BOT.errorMm / 1000) * Math.sqrt(-2 * Math.log(1 - Math.random()));
+    const a = Math.random() * Math.PI * 2;
+    return { x: Math.cos(a) * size, z: Math.sin(a) * size };
+  }
+
   // Where should the ring we hold go?
   pickPole(ring) {
+    if (BOT.route === 'drop') return null;
     const { elements, starMap } = this.match;
     const sq = this.robot.squad, p = this.pose();
     const isGold = ring.kind === 'gold';
@@ -285,6 +294,7 @@ export class Bot {
     let best = null, bestCost = Infinity;
     for (const pole of elements.poles) {
       if (pole.squad !== sq || busy(pole)) continue;
+      if (BOT.route === 'high' && pole.kind !== 'highPole') continue;
       const rings = (onPole.get(pole) || []).sort((a, b) => a.body.translation().y - b.body.translation().y);
       if (rings.length >= pole.capacity) continue;
       let cost = Infinity;
@@ -443,7 +453,7 @@ export class Bot {
         const p = this.pose();
         const st = this.standoff(pole);
         const d = this.navigate(st.x, st.z, 1, { ignorePole: pole });
-        if (d < 0.08) { this.set('place', pole); break; }
+        if (d < 0.08) { this.miss = this.sampleMiss(); this.set('place', pole); break; }
         this.note = `carrying to ${pole.kind}`;
         if (this.t > 15) this.set('carryDrop', null);
         break;
@@ -453,16 +463,17 @@ export class Bot {
         if (!claw.held) { this.set('backoff', null); break; }
         const ok = this.arm(this.placeArm(pole));
         const g = this.grab(), p = this.pose();
-        const dg = Math.hypot(pole.x - g.x, pole.z - g.z);
+        const ax = pole.x + this.miss.x, az = pole.z + this.miss.z;        // where this bot THINKS the pole is
+        const dg = Math.hypot(ax - g.x, az - g.z);
         const f = this.forwardOf(p.yaw);
-        const ahead = (pole.x - g.x) * f.x + (pole.z - g.z) * f.z;         // + = pole still in front of the claw
-        const side = (pole.x - g.x) * f.z - (pole.z - g.z) * f.x;
-        const err = wrap(Math.atan2(pole.x - p.x, pole.z - p.z) - p.yaw);
+        const ahead = (ax - g.x) * f.x + (az - g.z) * f.z;                 // + = aim point still in front of the claw
+        const side = (ax - g.x) * f.z - (az - g.z) * f.x;
+        const err = wrap(Math.atan2(ax - p.x, az - p.z) - p.yaw);
         // Open as soon as the ring would drop onto the pole (the same test that makes the pole glow green in Assist Mode)
         const q = claw.held.mesh.position;
         const green = alignedPole([pole], q.x, q.y, q.z, PHYSICS.core.placeAssist, FIELD.core.thickness / 2);
         const lv = r.body.linvel(), still = Math.hypot(lv.x, lv.z) < 0.03;   // a moving robot would carry the ring past the pole
-        if (ok && ((green && still) || dg < 0.007)) { this.drive(0, 0); r.setClaw(false); this.set('release', pole); break; }
+        if (ok && ((!BOT.errorMm && green && still) || (dg < 0.007 && (!BOT.errorMm || still)))) { this.drive(0, 0); r.setClaw(false); this.set('release', pole); break; }
         if (Math.abs(err) > 0.06) { this.drive(ahead < 0 ? -0.15 : 0, clamp(err * 2.5, -0.5, 0.5)); }
         else this.drive(clamp(ahead * 3, -0.25, 0.25), clamp(err * 2.5, -0.4, 0.4));
         if (this.t > 7) {                         // could not line up: let go anyway if close, else give up
@@ -487,12 +498,14 @@ export class Bot {
         if (!claw.held) { this.set('seek', null); break; }
         const [cx, cz] = FIELD.squads[r.squad].dropCorner;
         const leg = FIELD.dropZone.leg;
-        const tx = cx * (INNER - leg / 3), tz = cz * (INNER - leg / 3);
+        const spread = BOT.route === 'drop';
+        if (spread && this.t < 0.02) this.spot = this.dropSpot();
+        const tx = spread ? this.spot.x : cx * (INNER - leg / 3), tz = spread ? this.spot.z : cz * (INNER - leg / 3);
         const g = this.grab();
         const dg = Math.hypot(tx - g.x, tz - g.z);
         this.arm(dg < 0.5 ? PHYSICS.arm.minDeg : PHYSICS.arm.startDeg);
         const dist = dg > 0.5 ? this.navigate(tx, tz, 1) : this.steer(tx, tz, clamp(dg * 2, 0.2, 1), { avoid: false }).dist;
-        if (dg < 0.06 || (dist < 0.35 && inDropZone(r.squad, g.x, g.z) && this.t > 3)) {
+        if (dg < (spread ? 0.03 : 0.06) || (dist < 0.35 && inDropZone(r.squad, g.x, g.z) && this.t > 3)) {
           this.drive(0, 0);
           if (r.armDeg <= PHYSICS.arm.minDeg + 2) { r.setClaw(false); this.set('release', null); }
         }
@@ -598,6 +611,18 @@ export class Bot {
         break;
       }
     }
+  }
+
+  // Where in the Drop Zone to put the next CORE down: the first free spot, deepest in the corner first.
+  // Only for the 'drop' route: COREs piled on top of each other do not count, so each needs its own spot.
+  dropSpot() {
+    const [cx, cz] = FIELD.squads[this.robot.squad].dropCorner;
+    const spots = [[0.07, 0.07], [0.07, 0.19], [0.19, 0.07], [0.07, 0.31], [0.31, 0.07], [0.19, 0.19],
+      [0.07, 0.43], [0.43, 0.07], [0.19, 0.31], [0.31, 0.19]]            // metres in from the two walls
+      .map(([u, w]) => ({ x: cx * (INNER - u), z: cz * (INNER - w) }));
+    const things = [...this.match.elements.rings, ...this.match.elements.payloads].filter((o) => o.state === 'floor');
+    return spots.find((s) => !things.some((o) => { const t = o.body.translation(); return Math.hypot(t.x - s.x, t.z - s.z) < 0.1; }))
+      || spots[spots.length - 1];
   }
 
   // Arm angle so the ring's bottom clears the top of the pole (and the rings already on it).

@@ -13,8 +13,23 @@ export const BOT_LEVELS = {
   ultra:  { label: 'Ultra Hard', speedPercent: 100, closeSpeedPercent: 85, payloadFirst: true, doubleBalance: true },
 };
 
+// D1..D10: ten more levels that differ in how PRECISELY a bot places a CORE on a pole.
+// - errorMm: how far off the bot aims, in millimetres (the spread in each direction). PLACEHOLDER, not measured.
+// - route: 'drop' = Payload, then everything into the Drop Zone
+//          'high' = CORE onto High Poles only (scored the most from D4 up in test matches)
+const PRECISION = [
+  [30, 'drop'], [22, 'drop'], [18, 'drop'],
+  [15, 'high'], [13, 'high'], [11, 'high'], [9, 'high'], [7.5, 'high'], [6, 'high'], [4, 'high'],
+];
+PRECISION.forEach(([errorMm, route], i) => {
+  BOT_LEVELS[`d${i + 1}`] = { label: `D${i + 1}`, speedPercent: 100, closeSpeedPercent: 85,
+    payloadFirst: route === 'drop', doubleBalance: true, errorMm, route };
+});
+
 export const BOT = {
   level: 'medium',
+  errorMm: 0,                  // set by the level: 0 = no added aiming error
+  route: 'full',               // set by the level: 'full' is the normal plan of Easy to Ultra Hard
   speedPercent: BOT_LEVELS.medium.speedPercent,
   closeSpeedPercent: BOT_LEVELS.medium.speedPercent,
   payloadFirst: BOT_LEVELS.medium.payloadFirst,
@@ -64,4 +79,6 @@ export function setBotLevel(level) {
   BOT.closeSpeedPercent = L.closeSpeedPercent ?? L.speedPercent;   // speed for careful moves (grab, place, dock)
   BOT.payloadFirst = L.payloadFirst;
   BOT.doubleBalance = L.doubleBalance;
+  BOT.errorMm = L.errorMm ?? 0;
+  BOT.route = L.route ?? 'full';
 }

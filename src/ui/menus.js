@@ -50,7 +50,7 @@ export function loadOptions() {
 }
 function saveOptions(o) { try { localStorage.setItem(STORE, JSON.stringify(o)); } catch { /* ignore */ } }
 
-const OPT_GROUPS = [['opt-setup', 'setup'], ['opt-setup2', 'setup'], ['opt-device', 'device'], ['opt-easy', 'easy'], ['opt-mode', 'mode'], ['opt-difficulty', 'difficulty'], ['opt-test', 'testMode'], ['opt-arena', 'arena'], ['opt-intro', 'intro']];
+const OPT_GROUPS = [['opt-setup', 'setup'], ['opt-setup2', 'setup'], ['opt-device', 'device'], ['opt-easy', 'easy'], ['opt-mode', 'mode'], ['opt-difficulty', 'difficulty'], ['opt-precision', 'difficulty'], ['opt-test', 'testMode'], ['opt-arena', 'arena'], ['opt-intro', 'intro']];
 const hintFor = (key, v) => HINTS[['device', 'easy', 'arena', 'intro'].includes(key) ? `${key}:${v}` : v];
 
 export class Menus {
