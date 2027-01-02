@@ -135,7 +135,7 @@ async function main() {
   input.setKeymap(listenKeys(keys, activeSet));
   const humans = [match.players[1], match.players[2]].filter(Boolean);
   if (tut) match.tutorial = true;
-  const cameras = new Cameras(renderer, humans, p1 ? p1.squad : 'red', tut ? CAMERA.tutorial : CAMERA.chase);
+  const cameras = new Cameras(renderer, humans, p1 ? p1.squad : 'red', tut ? CAMERA.tutorial : CAMERA.chase, !tut);
   if (tut === 1) { cameras.mode = 'chase'; cameras.resize(window.innerWidth, window.innerHeight); }   // one player: a close chase camera, no split
   if (cameras.split) { document.getElementById('split-labels').hidden = false; }
 
